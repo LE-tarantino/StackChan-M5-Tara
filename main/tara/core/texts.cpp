@@ -4,10 +4,10 @@
 #include "texts.h"
 #include <atomic>
 
-const char* const LANGUAGE_NAMES[LANGUAGE_COUNT] = {"Deutsch", "English", "Français", "Español"};
+const char* const LANGUAGE_NAMES[LANGUAGE_COUNT] = {"Deutsch", "English", "Français", "Español", "Português (PT)", "Português (BR)"};
 
 static const char* const TEXTS[][LANGUAGE_COUNT] = {
-#define X(name, de, en, fr, es) {de, en, fr, es},
+#define X(name, de, en, fr, es, pt, br) {de, en, fr, es, pt, br},
 #include "texts.def"
 #undef X
 };

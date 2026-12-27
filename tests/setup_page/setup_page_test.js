@@ -14,6 +14,8 @@ const LANGUAGES = {
   en: { saved: "Saved", key: "key" },
   fr: { saved: "Enregistré", key: "clé" },
   es: { saved: "Guardado", key: "clave" },
+  "pt-PT": { saved: "Guardado", key: "chave" },
+  "pt-BR": { saved: "Salvo", key: "chave" },
 };
 // The texts and choices come from the device, here from the same sources
 const source = file => fs.readFileSync(path.join(__dirname, "../../main/tara", file), "utf8");
@@ -28,7 +30,7 @@ const SET = {
 const DATA = {
   servers: "ntp.example,time.example,third.example",
   models: [["gpt-a", "$10/$20"], ["gpt-c", "$32/$64"]], searches: [["gpt-b", "$1/$5"]], voices: ["marin", "cedar"],
-  languages: ["Deutsch", "English", "Français", "Español"], zones: ["UTC", "Europe/Berlin", "Asia/Tokyo"],
+  languages: ["Deutsch", "English", "Français", "Español", "Português (PT)", "Português (BR)"], zones: ["UTC", "Europe/Berlin", "Asia/Tokyo"],
   dim_steps: [10, 30, 60, 120, 300, 600, -1], off_steps: [60, 120, 300, 600, 1800, 3600, -1],
   device: { wifi: "Example <b>", rssi: -55, ip: "192.0.2.77", asks: true, version: "1.2.3" },
   notify: "http://192.0.2.77:8080/notify",

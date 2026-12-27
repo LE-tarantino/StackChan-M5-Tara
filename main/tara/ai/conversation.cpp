@@ -99,8 +99,9 @@ void Conversation::answerEnds()
 void Conversation::hangUp()
 {
     state_ = State::Resting;  // first, so that nothing more of the answer gets into the playback
+    stage_.hush();        // at once, closing may take a while in a bad Wi-Fi
     stage_.closeChat();
-    stage_.hush();
+    stage_.hush();        // a piece may just have been on its way
     rest(true);
 }
 

@@ -50,7 +50,8 @@ static const char* const EMOTION_TOOL  = "show_emotion";
 static const char* const SEARCH_TOOL   = "look_up";
 static constexpr int MAX_SEARCHES      = 3;  // per user turn, each one costs money
 static constexpr int MAX_SEARCH_TASKS  = 2;  // cancelled ones, too, run on until their time limit
-static const char* const LANGUAGES_EN[LANGUAGE_COUNT] = {"German", "English", "French", "Spanish"};
+static const char* const LANGUAGES_EN[LANGUAGE_COUNT] = {"German", "English", "French", "Spanish", "European Portuguese",
+                                                           "Brazilian Portuguese"};
 
 static uint32_t now()
 {
@@ -215,7 +216,7 @@ std::string ChatGpt::sessionUpdate() const
     in["format"]["type"]        = "audio/pcm";
     in["format"]["rate"]        = RATE;
     in["noise_reduction"]["type"] = "far_field";
-    static const char* const CODES[LANGUAGE_COUNT] = {"de", "en", "fr", "es"};
+    static const char* const CODES[LANGUAGE_COUNT] = {"de", "en", "fr", "es", "pt", "pt"};
     in["transcription"]["model"] = "gpt-transcribe";
     in["transcription"]["languages"].add(CODES[config_.spokenLanguage()]);
     JsonObject vad             = in["turn_detection"].to<JsonObject>();
@@ -931,7 +932,8 @@ static bool onlyAnnounced(const std::string& spoken)
         "ich recherchiere", "ich gucke", "let me check", "let me look", "let me search", "i'll check", "i'll look", "i'll search",
         "i will check", "i will look", "i'm checking", "je vérifie", "je regarde", "je cherche", "je vais vérifier",
         "je vais regarder", "je vais chercher", "voy a buscar", "voy a comprobar", "voy a mirar", "voy a consultar", "lo busco",
-        "lo compruebo", "lo consulto", "déjame",
+        "lo compruebo", "lo consulto", "déjame", "vou verificar", "vou procurar", "vou pesquisar", "vou consultar", "estou a procurar",
+        "estou a verificar", "estou a pesquisar", "deixa-me", "deixe-me", "deixa eu", "estou procurando", "estou verificando",
     };
     const std::string plain = plainWords(spoken);
     return std::any_of(std::begin(PHRASES), std::end(PHRASES),

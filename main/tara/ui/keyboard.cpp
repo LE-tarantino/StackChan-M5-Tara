@@ -69,12 +69,14 @@ static const char* const LAYERS[][30] = {
     {"[", "]", "{", "}", "<", ">", "\\", "|", "~", "^", "\"", "'", "`", "´", "€", "§", "°", "£", "ñ", SYM_DELETE,
      "ä", "ö", "ü", "ß", "Ä", "Ö", "Ü", "é", "è", "à"},
 };
+static const char* const PORTUGUESE[10] = {"ã", "õ", "ç", "á", "é", "í", "ó", "ú", "â", "ê"};  // instead of the last row
 static const char* map[30 + KEY_ROWS - 1 + 3 + 1];
 static char upper[30][2];
 static lv_buttonmatrix_ctrl_t ctrl[33];
 
 void Keyboard::mapKeys()
 {
+    const bool portuguese = currentLanguage() >= 4;
     int m = 0;
     for (int i = 0; i < 30; i++) {
         const char* k = LAYERS[layer_][i];
@@ -83,11 +85,12 @@ void Keyboard::mapKeys()
             upper[i][0] = k[0] - 32;
             k           = upper[i];
         }
+        if (layer_ == 2 && i >= 20 && portuguese) k = PORTUGUESE[i - 20];
         map[m++] = k;
         if (i % 10 == 9) map[m++] = "\n";
         ctrl[i] = static_cast<lv_buttonmatrix_ctrl_t>(1 | LV_BUTTONMATRIX_CTRL_CLICK_TRIG);
     }
-    map[m++] = layer_ == 0 ? "123" : layer_ == 1 ? "[]äö" : "abc";
+    map[m++] = layer_ == 0 ? "123" : layer_ == 1 ? portuguese ? "[]ãç" : "[]äö" : "abc";
     map[m++] = tr(T::space);
     map[m++] = ok_.c_str();
     map[m]   = "";

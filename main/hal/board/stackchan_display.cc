@@ -73,25 +73,30 @@ lv_display_t* StackChanAvatarDisplay::lvglDisplay()
     return display_;
 }
 
-// One tap may be reported twice
 static void tapped(const char* where)
 {
+    const bool resting = assistant::resting();
+    if (!resting && !assistant::talking()) {
+        ESP_LOGI(TAG, "Tap on the %s ignored: the assistant is still starting", where);
+        return;
+    }
+    // One tap may be reported twice, and an impatient second one must not start a new conversation. Ending has to work
+    // soon after the start.
     static uint32_t last = 0;
     const uint32_t now   = GetHAL().millis();
-    if (last != 0 && now - last < 2000) return;
+    if (last != 0 && now - last < (resting ? 2000 : 500)) {
+        ESP_LOGI(TAG, "Tap on the %s ignored: %u ms after the last one", where, unsigned(now - last));
+        return;
+    }
     last = now;
-    ESP_LOGI(TAG, "Tap on the %s %s the conversation", where, assistant::resting() ? "starts" : "ends");
+    ESP_LOGI(TAG, "Tap on the %s %s the conversation%s", where, resting ? "starts" : "ends",
+             GetStackChan().motion().isMoving() ? ", the head is moving" : "");
     assistant::tap();
 }
 
 // The settings decide whether the head or the display switches the microphone
-static void onHeadTap(bool sure)
+static void onHeadTap()
 {
-    // A disturbance must not cut off a conversation. Starting one by a light tap is fine.
-    if (!sure && !assistant::resting()) {
-        ESP_LOGI(TAG, "Tap on the head ignored during the conversation: too light, or the head was moving");
-        return;
-    }
     lv_display_trigger_activity(nullptr);  // counts like a touch: wakes the display and confirms a red light
     if (configGet().micSwitch == MIC_BY_HEAD) tapped("head");
 }

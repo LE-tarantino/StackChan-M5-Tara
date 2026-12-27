@@ -535,6 +535,15 @@ int main()
           string(last("session.update")["session"]["instructions"] | "").find("Answer in English") != string::npos &&
               last("session.update")["session"]["audio"]["input"]["transcription"]["languages"][0] == "en");
     delete p;
+    cfg.aiLanguage = 5;
+    make();
+    clear();
+    begin();
+    check("Brazilian Portuguese is spoken as such, the transcription only knows Portuguese",
+          string(last("session.update")["session"]["instructions"] | "").find("Answer in Brazilian Portuguese") != string::npos &&
+              last("session.update")["session"]["audio"]["input"]["transcription"]["languages"][0] == "pt");
+    cfg.aiLanguage = 1;
+    delete p;
     app.pump(20);
     puts("== Connected ahead");
     static std::atomic<int> conns{0};

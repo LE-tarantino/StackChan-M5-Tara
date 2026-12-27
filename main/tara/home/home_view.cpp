@@ -37,7 +37,7 @@ static std::string stateText(const HomeEntity& e)
     if (s == "closed" || s == "closing") return tr(T::closedState);
     if (s == "locked") return tr(T::locked);
     if (s == "unlocked") return tr(T::unlocked);
-    // Numbers with at most one decimal place, with a comma in German and French
+    // Numbers with at most one decimal place, with a comma except in English
     char* end;
     const double v = strtod(s.c_str(), &end);
     std::string text = s;

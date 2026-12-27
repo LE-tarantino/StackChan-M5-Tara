@@ -45,6 +45,11 @@ public:
         inMainTask([this] { conversation_.tap(); });
     }
     bool resting() const { return conversation_.state() == Conversation::State::Resting; }
+    bool talking() const
+    {
+        const State state = conversation_.state();
+        return state == State::Listening || state == State::Speaking;
+    }
     void play(std::string_view sound, Sound kind, int volume) { audio_.play(sound, kind, volume); }
 
 private:
@@ -256,6 +261,12 @@ bool assistant::resting()
 {
     const Assistant* a = instance;
     return a && a->resting();
+}
+
+bool assistant::talking()
+{
+    const Assistant* a = instance;
+    return a && a->talking();
 }
 
 void assistant::play(std::string_view sound, Sound kind, int volume)

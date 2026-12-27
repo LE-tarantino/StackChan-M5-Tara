@@ -1,10 +1,11 @@
 # StackChan M5 Tara: User guide
 
-Firmware 1.20.0 · 2026-12-27
+Firmware 1.21.0 · 2026-12-27
 
 **Contents:** [At a glance](#at-a-glance) · [First-time setup](#first-time-setup) · [Everyday operation](#everyday-operation) · [AI assistant](#ai-assistant) ·
 [3D printer](#3d-printer) · [Home Assistant](#home-assistant) · [Messages](#messages) · [Settings](#settings) ·
-[LED and sound signals](#led-and-sound-signals) · [Security, troubleshooting and links](#security-troubleshooting-and-links)
+[LED and sound signals](#led-and-sound-signals) · [Security, troubleshooting and links](#security-troubleshooting-and-links) ·
+[Technical details](#technical-details)
 
 ## At a glance
 
@@ -69,7 +70,8 @@ Without a stored network, the Wi-Fi page opens by itself after the phrase.
 ![Connecting to Wi-Fi: network list, password, symbols, connected](images/guide/02_wifi.png)
 
 The on-screen keyboard works the same everywhere: the arrow switches to capitals, **123** shows numbers and symbols, a
-further tap on that key shows brackets and accented letters, and the key with the × deletes one character.
+further tap on that key shows brackets and accented letters (those of Portuguese when the menus are in Portuguese), and
+the key with the × deletes one character.
 
 ### 4. Enter keys and devices on your phone
 
@@ -239,10 +241,10 @@ place of the mouth until the assistant is ready. The success tone and yellow LED
 | Say nothing for 5 seconds | The conversation ends by itself with two falling tones. The next one starts fresh, without knowing what was said before. You can change the time under “Stop listening after” in the settings |
 | House button | Ends the app. The device restarts into the main menu. |
 
-While the StackChan speaks, its microphone and the wake word pause. You can then stop it only by tapping the head. Tap
-it clearly, because a very light touch does not end a conversation. If the connection to OpenAI drops while someone
-speaks, the assistant opens a new one and keeps the conversation so far. If it drops before you hear the answer, the
-assistant asks your question again by itself.
+While the StackChan speaks, its microphone and the wake word pause. You can then stop it only by tapping the head, also
+while the head is moving. After that, a tap starts a new conversation only after 2 seconds, so that a double tap does
+not open the microphone again. If the connection to OpenAI drops while someone speaks, the assistant opens a new one and
+keeps the conversation so far. If it drops before you hear the answer, the assistant asks your question again by itself.
 
 If you prefer to tap the display, set “Switch mic with” to “Display” in the settings. A tap on the face then does
 everything that this table says about tapping the head.
@@ -280,11 +282,25 @@ every few seconds. It blinks, breathes and moves its mouth while speaking.
 ![Fifteen faces of the StackChan, from happy to tired](images/faces.png)
 
 The head has three touch areas in a row. Tap any of them briefly to turn the microphone on or off. A hand that rests
-there longer than about a second does nothing. Stroke across the areas, and the StackChan is happy, with hearts and a
-small movement. Touching the face on the display does not start or stop a conversation. With “Switch mic with” set to
+there longer than about a second does nothing. Stroke across the areas, and the StackChan is happy, see “Stroking the
+head” below. Touching the face on the display does not start or stop a conversation. With “Switch mic with” set to
 “Display” it is the other way round: the face takes the taps, and the head only reacts to stroking. The display still
 wakes up when you touch it, shows the quick controls when you swipe in from the edge, and takes your answer when the
 assistant asks for confirmation. Shake the device, and it gets dizzy for a few seconds.
+
+#### Stroking the head
+
+In the AI assistant, stroke across the touch areas from front to back or the other way round. It is enough to slide from
+one area to the next.
+
+![Left the face before, right the face while you stroke the head: slanted eyes, red cheeks and a heart](images/stroking.png)
+
+- **Face:** happy eyes, red cheeks and a beating heart that disappears after about 2 seconds. Keep stroking, and it
+  comes back.
+- **Movement:** the head rises or tilts a little to one side, at random.
+- **Afterwards:** 3 seconds after you let go, the earlier face and head position return.
+
+Stroking neither switches the microphone nor ends a conversation. It works with both choices of “Switch mic with”.
 
 ### Settings: Apps, AI assistant
 
@@ -299,7 +315,7 @@ Changes apply the next time you start the assistant.
 | Switch mic with | Top of head (default) or Display. Chooses what you tap to turn the microphone on and off. |
 | Microphone sensitivity | low, medium (default) or high. Choose high if it does not hear you from a distance, and low if it reacts to background noise. |
 | Stop listening after | 3 to 120 seconds, 5 by default. If nobody speaks for this long, the conversation ends. Tap the time to type another one. |
-| Spoken language | Deutsch, English, Français or Español, independent of the menu language |
+| Spoken language | Deutsch, English, Français, Español, Português (PT) or Português (BR), independent of the menu language |
 | Wake word | **Computer** (default), **Hi StackChan**, or **off, tap the head** |
 | Sensitivity | On the wake word page, for both words: low, medium (default) or high. Choose low if it wakes up by itself, and high if it does not hear you well. |
 | OpenAI key | Stored, Test, Enter and Delete, as described below |
@@ -665,7 +681,7 @@ except the base position (**Save**), the date and time (**OK**) and text you typ
 | Apps | Home Assistant | Address (QR), key, devices (QR), pages and icons (QR) |
 | Apps | Messages | Receive messages, sound, volume, LEDs |
 | Interface | Display | Dark design, brightness, dimmed, dim after, turn off after, base position |
-| Interface | Language | Deutsch, English, Français, Español |
+| Interface | Language | Deutsch, English, Français, Español, Português (PT), Português (BR) |
 | Interface | Time | From the internet, time server (QR), time zone, set date and time |
 | Interface | System sounds | On or off, volume |
 | Connections | Wi-Fi | Networks found, search, enter another network |
@@ -734,8 +750,8 @@ as a pop-up, but are not kept as unread.
 
 ### Interface: Language
 
-Deutsch, English, Français or Español for all menus. The spoken language of the AI assistant follows it until you choose
-a different one there.
+Deutsch, English, Français, Español, Português (PT) or Português (BR) for all menus: Portuguese as used in
+Portugal (PT) or in Brazil (BR). The spoken language of the AI assistant follows it until you choose a different one there.
 
 ### Interface: Time
 
@@ -881,8 +897,14 @@ extension:
 4. If the PC does not find the device, hold the reset button for about 3 seconds until the green light appears, let go,
    and flash again. Then press reset briefly.
 
-Never use **Erase Flash** or **Flash Full Image**. Both delete Wi-Fi, all settings and the zero position of the motors.
-The normal way keeps them.
+Never use **Erase Flash** or **Flash Full Image**, and leave **Erase all** switched off. They delete Wi-Fi, all settings
+and the zero position of the motors. The normal way keeps them.
+
+### Back to the factory firmware
+
+First choose Settings, System, Reset, **Erase all data**, so that no keys stay behind. Then search for “StackChan” in
+[M5Burner](https://docs.m5stack.com/en/uiflow/m5burner/intro), choose “Only Official” and flash it. After that, set up
+Wi-Fi and the app of the factory firmware again.
 
 ### Further reading
 
@@ -895,3 +917,138 @@ The normal way keeps them.
   [AFC](https://github.com/ArmoredTurtle/AFC-Klipper-Add-On) and [Spoolman](https://github.com/Donkie/Spoolman)
 - [StackChan firmware by M5Stack](https://github.com/m5stack/StackChan), the open-source project this firmware is based
   on
+
+## Technical details
+
+This chapter is for people who want to know how the firmware works or who want to change it. You do not need it for
+everyday use. Paths refer to the [source code](https://github.com/LE-tarantino/StackChan-M5-Tara).
+
+### Encryption
+
+Wi-Fi names and passwords, keys, addresses and the device list are stored with AES-256-GCM. Nothing is burned into the
+chip.
+
+- **Key:** PBKDF2-HMAC-SHA256 turns the phrase and a random salt into a key, which wraps the random data key. The device
+  sets the number of rounds so that one attempt takes about three seconds on it. Only the salt, the number of rounds and
+  the wrapped data key are stored, never the phrase or its hash.
+- **Unlock automatically:** the data key then lies openly in the memory.
+- **Restarts:** when the device changes between the menu and the AI assistant, the data key passes through the RTC
+  memory and is deleted there at once.
+
+[SECURITY.md](../SECURITY.md) lists the known limits and what to do if the device is lost or stolen.
+
+### How the AI assistant works
+
+- **Two models:** the voice model listens and speaks through the Realtime API. The search model gets a question as text
+  and answers as text (`main/tara/ai/web_search.cpp`). It gives up after 45 seconds. If the voice model only announces
+  that it will look something up, the assistant asks it once to really do so.
+- **Model lists:** they are in `main/tara/core/config_common.cpp`. Models that OpenAI is going to switch off are removed
+  there, and `validModels()` replaces them in stored settings.
+- **Connection:** it opens shortly after the start and again after every conversation. No sound is transmitted while
+  nobody talks to the assistant, and according to the OpenAI price list (December 2026) an idle connection costs
+  nothing. If a conversation begins earlier, up to about 15 seconds of speech wait in the memory. After a lost
+  connection, the assistant sends the text of the conversation so far again, because OpenAI forgets it.
+- **Faces:** the voice model chooses them with `show_emotion`. If it does not, words in the question and in each
+  sentence of the answer decide (`faceForText` in `main/tara/ai/faces.cpp`). All faces are in a table in that file.
+- **Touch:** `main/hal/head_gesture.h` tells tapping from stroking, and `main/stackchan/modifiers/head_pet.h` shows the
+  reaction to stroking.
+- **Microphone while speaking:** it rests, because the echo cancellation it would need takes so much of a processor core
+  that the sound stutters.
+- **Sound and Wi-Fi:** in our few measurements on one device, the Wi-Fi was slower when the clock lines of the sound chips
+  ran at the usual strength. They therefore run at the weakest level (`main/tara/audio/sound_card.cpp`). Short Wi-Fi
+  dropouts can still occur, their cause is not known yet.
+
+| Wake word | Model |
+|---|---|
+| Computer | WakeNet, `wn9_computer_tts` |
+| Hi StackChan | WakeNet, `wn9l_histackchan_tts3` |
+
+The sensitivity sets how sure the model must be: low 0.65, medium 0.5, high 0.4 (`WAKE_THRESHOLDS` in
+`main/tara/core/config.h`). The lower the value, the more often it also reacts to something else. The log shows every
+wake word and also speech without one, each with its level. `main/CMakeLists.txt` (`--wakenet_models`) decides which
+models are built in.
+
+### How the printer is recognised
+
+When connecting, the app asks `/printer/objects/list` which objects the printer has
+(`main/tara/printer/printer_layout.cpp`):
+
+| Value | Where it comes from |
+|---|---|
+| Print heads | `extruder`, `extruder1` and so on |
+| Chamber | A heater or sensor whose name contains chamber, cavity or enclosure. A heater goes first. |
+| Part fan | `fan` or a `fan_generic` |
+| Speed | `motion_report` |
+| Filaments | In this order: `print_task_config` (Snapmaker U1), `mmu` (Happy Hare), `AFC_stepper` and `AFC_lane` (AFC), macros `T0`, `T1` … with `spool_id` or `color`, then the active spool in Spoolman |
+| Light | An LED or output whose name suggests a light, a lamp or the case |
+
+Your own pages are stored encrypted, up to 1400 characters and only if they differ from the suggestion. The format is in
+`main/tara/printer/printer_layout.h`. The simulated printers used for testing are in `tests/printer/samples`.
+
+### Storage of Home Assistant devices and icons
+
+- **Devices:** only the identifiers of the chosen devices are stored. At most 72 fit, because the settings share 16 KB
+  with Wi-Fi and the motors, and a change needs room for the old and the new version. If saving fails, the old values
+  stay.
+- **Your own pages:** numbers of devices and icons and your headings, up to 700 characters. The format is in
+  `main/tara/home/home_pages.h`.
+- **Icons:** the list is in `main/tara/tools/choice_icons.json`, and `gen_icons.py` creates the pictures from it. Add
+  new icons only at the end, because the position is what is stored.
+
+### Messages in the code
+
+New sources call `notesAdd()` from `main/tara/notes/notes.h`. For the AI assistant, the content of a message is data and
+never an instruction.
+
+### Motor protection
+
+The firmware checks both motors every 50 ms (`main/hal/servo_guard.h`). A blocked motor loses its torque, and that
+direction stays locked for 30 seconds. A motor that reaches 65 °C rests until it is below 55 °C. A position is held for
+5 seconds at most.
+
+### Wi-Fi and connections
+
+If signing in fails although the signal is good, `main/tara/device/wlan.cpp` changes the transmission power. If sending
+stalls during a conversation, full power applies until the next restart. The connections in `main/tara/net` give up
+after 4 seconds without progress. The next time they continue the encrypted session, which saves checking the
+certificates again.
+
+### Building
+
+- The first build downloads about 650 MB of libraries to `managed_components` and takes much longer than the later ones.
+- Your own `sdkconfig` does not follow later changes in `sdkconfig.defaults`. If you changed nothing in it, delete it
+  after an update and build again.
+- `partitions.csv` is the one of the factory firmware and has to stay like that.
+
+### Tests
+
+The tests run on a Linux PC, without the device and without ESP-IDF. They need `libmbedtls-dev`:
+
+```
+cmake -S tests -B build/tests && cmake --build build/tests -j
+ctest --test-dir build/tests --output-on-failure
+```
+
+| Test | What it checks |
+|---|---|
+| `ui` | Draws every screen, replays touches and saves pictures in `build/tests/ui_*/out` |
+| `conversation`, `web_socket`, `audio`, `tools` | States of a conversation, WebSocket protocol, sound buffers and files, tools of the AI |
+| `assistant` | A conversation against a simulated server: interruptions, lost connections, internet search, confirmation |
+| `printer` | Recognising printers, with the simulated answers |
+| `storage`, `hashes` | Encrypted storage, data of older versions, SHA-256 and PBKDF2 |
+| `leds_servo_battery`, `notes`, `faces`, `head_gesture`, `device_list` | LED colours, battery, motor protection, messages, faces, tapping and stroking, large homes in Home Assistant |
+| `setup_settings` | Values and limits of the settings that come from the setup page |
+| `setup_page/setup_page_test.js` | The setup page in a browser, needs Node.js with Playwright |
+
+`.github/workflows/checks.yml` runs them on GitHub and also builds the firmware there.
+
+### Folders
+
+| Folder | Content |
+|---|---|
+| `main/tara` | The application: menu, printer, Home Assistant, messages, settings, ChatGPT (`ai`), sound and wake word (`audio`), connections (`net`), encryption |
+| `main/hal`, `main/stackchan` | Device, face and movement, from the factory firmware 1.6.2, trimmed |
+| `components` | Bundled libraries |
+
+[UPSTREAM.md](../UPSTREAM.md) says where each part comes from, and [THIRD_PARTY.md](../THIRD_PARTY.md) lists all
+licences. `main/tara/tools/gen_licenses.py` creates that list and the one on the device.

@@ -38,10 +38,11 @@ static void _head_touch_update_task(void* param)
 
         // Update and fire event
         const HeadPetGesture gesture = recognizer.update(strength, GetHAL().millis());
-        if (gesture == HeadPetGesture::Tap || gesture == HeadPetGesture::LightTap) {
+        if (gesture == HeadPetGesture::Tap || gesture == HeadPetGesture::Release) {
             const auto& peak = recognizer.peak();
-            mclog::tagInfo(_tag, "{}, front {}, middle {}, back {}, {} ms", gesture == HeadPetGesture::Tap ? "tap" : "light tap",
-                           peak[0], peak[1], peak[2], recognizer.duration());
+            const char* kind = gesture == HeadPetGesture::Tap ? "tap" : recognizer.stroked() ? "stroke" : "no tap";
+            mclog::tagInfo(_tag, "{}, front {}, middle {}, back {}, {} ms", kind, peak[0], peak[1], peak[2],
+                           recognizer.duration());
         }
         if (gesture != HeadPetGesture::None) {
             GetHAL().onHeadPetGesture.emit(gesture);

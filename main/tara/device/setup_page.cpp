@@ -174,7 +174,7 @@ static esp_err_t sendPage(httpd_req_t* req)
     for (size_t at = 0; (at = json.find('<', at)) != std::string::npos;) json.replace(at, 1, "\\u003c");
 
     std::string page(pageStart, strnlen(pageStart, pageEnd - pageStart));
-    static const char* const LANG[LANGUAGE_COUNT] = {"de", "en", "fr", "es"};
+    static const char* const LANG[LANGUAGE_COUNT] = {"de", "en", "fr", "es", "pt-PT", "pt-BR"};
     replaceOnce(page, "{{lang}}", LANG[c.language]);
     replaceOnce(page, "{{data}}", json);
     httpd_resp_set_type(req, "text/html; charset=utf-8");

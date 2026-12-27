@@ -14,6 +14,7 @@ namespace assistant {
 bool running();  // run() was called
 void tap();      // starts or ends the conversation
 bool resting();  // started and nobody is talking
+bool talking();  // during a conversation
 void play(std::string_view sound, Sound kind, int volume = -1);  // see AssistantAudio::play
 
 }  // namespace assistant

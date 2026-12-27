@@ -6,7 +6,7 @@ if(CMAKE_GENERATOR MATCHES "^Ninja")
 endif()
 
 # The version appears on the start screen and in the settings
-set(PROJECT_VER "1.20.0")
+set(PROJECT_VER "1.21.0")
 add_compile_definitions(FIRMWARE_VERSION="${PROJECT_VER}")
 
 add_compile_options(-Wno-missing-field-initializers)

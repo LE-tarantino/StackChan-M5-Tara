@@ -43,27 +43,27 @@ const Face* findFace(std::string_view name)
     return nullptr;
 }
 
-// Beginnings of words in German, English, French and Spanish, a space at the end stands for the end of the word. The
+// Beginnings of words in German, English, French, Spanish and Portuguese, a space at the end stands for the end of the word. The
 // first line that matches wins, so "leider" counts more than "danke".
 static const struct {
     const char* face;
-    const char* words[32];
+    const char* words[40];
 } WORDS[] = {
-    {"loving", {"ich liebe dich", "hab dich lieb", "i love you", "je t'aime", "te quiero", "te amo"}},
-    {"shy", {"du bist süß", "du bist niedlich", "you are cute", "you're cute", "tu es mignon", "tu es adorable", "eres adorable", "eres lind"}},
-    {"laughing", {"haha", "hihi", "witz", "lustig", "joke", "funny", "blague", "drôle", "rigol", "chiste", "gracios", "jaja"}},
-    {"angry", {"wütend", "blöd", "idiot", "angry", "furious", "stupid", "en colère", "furieu", "enfadad", "furios", "estúpid"}},
-    {"worried", {"vorsicht", "gefahr", "gefähr", "angst", "careful", "warning", "danger", "afraid", "peur ", "peligr", "cuidado", "miedo"}},
+    {"loving", {"ich liebe dich", "hab dich lieb", "i love you", "je t'aime", "te quiero", "te amo", "amo-te", "adoro-te"}},
+    {"shy", {"du bist süß", "du bist niedlich", "you are cute", "you're cute", "tu es mignon", "tu es adorable", "eres adorable", "eres lind", "és fof", "você é fof", "és querid"}},
+    {"laughing", {"haha", "hihi", "witz", "lustig", "joke", "funny", "blague", "drôle", "rigol", "chiste", "gracios", "jaja", "piada", "engraçad"}},
+    {"angry", {"wütend", "blöd", "idiot", "angry", "furious", "stupid", "en colère", "furieu", "enfadad", "furios", "estúpid", "zangad"}},
+    {"worried", {"vorsicht", "gefahr", "gefähr", "angst", "careful", "warning", "danger", "afraid", "peur ", "peligr", "cuidado", "miedo", "perig", "medo "}},
     {"sad", {"traurig", "leider", "tut mir leid", "einsam", "schade ", "sad ", "unfortunately", "i'm sorry", "i am sorry", "lonely", "triste",
-             "malheureusement", "désolé", "lo siento", "lamentablemente", "por desgracia"}},
-    {"tired", {"müde", "gute nacht", "schlaf gut", "tired", "good night", "sleep well", "fatigué", "bonne nuit", "cansad", "buenas noches"}},
+             "malheureusement", "désolé", "lo siento", "lamentablemente", "por desgracia", "infelizmente", "lamento", "sinto muito", "sozinh"}},
+    {"tired", {"müde", "gute nacht", "schlaf gut", "tired", "good night", "sleep well", "fatigué", "bonne nuit", "cansad", "buenas noches", "boa noite", "dorme bem"}},
     {"surprised", {"wow", "wahnsinn", "unglaublich", "überrasch", "incredib", "unbelievabl", "amazing", "surpris", "incroyabl", "increíbl",
-                   "sorprend"}},
+                   "sorprend", "incríve", "inacreditáve", "surpreend", "uau "}},
     {"doubtful", {"vielleicht", "nicht sicher", "weiß ich nicht", "weiß nicht", "weiß es nicht", "maybe", "not sure", "don't know", "peut-être",
-                  "je ne sais pas", "quizá", "no sé ", "no estoy segur"}},
+                  "je ne sais pas", "quizá", "no sé ", "no estoy segur", "talvez", "não sei", "não tenho a certeza", "não tenho certeza"}},
     {"happy", {"dank", "gern", "super", "toll", "prima", "klasse", "freut mich", "freue mich", "perfekt", "glückwunsch", "hallo", "guten morgen",
                "great", "thank", "glad", "happy", "perfect", "congrat", "hello", "good morning", "merci", "parfait", "génial", "félicit", "bonjour",
-               "gracias", "genial", "feliz", "felic", "hola "}},
+               "gracias", "genial", "feliz", "felic", "hola ", "obrigad", "perfeit", "parabéns", "bom dia", "olá "}},
 };
 
 std::string plainWords(std::string_view text)

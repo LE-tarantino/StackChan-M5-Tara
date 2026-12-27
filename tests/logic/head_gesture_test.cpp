@@ -13,7 +13,7 @@ struct Reading {
     int times = 1;
 };
 
-// Plays readings and compares the gestures that follow, P T R F B, L = light tap
+// Plays readings and compares the gestures that follow, P T R F B
 static void play(const std::string& name, const std::vector<Reading>& readings, const std::string& expected)
 {
     HeadGestureRecognizer recognizer;
@@ -21,7 +21,7 @@ static void play(const std::string& name, const std::vector<Reading>& readings, 
     std::string found;
     auto step = [&](const uint8_t (&strength)[3]) {
         const auto g = recognizer.update(strength, now);
-        if (g != HeadPetGesture::None) found += " PTRFBL"[static_cast<int>(g)];
+        if (g != HeadPetGesture::None) found += " PTRFB"[static_cast<int>(g)];
         now += HeadGestureRecognizer::PERIOD_MS;
     };
     for (const Reading& r : readings) {
@@ -39,10 +39,11 @@ int main()
     play("tap in the middle", {{{0, 3, 0}, 4}}, "PT");
     play("tap at the back", {{{0, 0, 2}, 3}}, "PT");
     play("tap between two areas", {{{1, 0, 0}}, {{2, 1, 0}}, {{3, 3, 0}, 3}}, "PT");
-    play("tap with a weak contact", {{{0, 1, 0}, 2}, {{0, 0, 0}}, {{0, 1, 0}, 2}}, "PL");
-    play("a strong but short disturbance", {{{0, 3, 0}, 2}}, "PL");
+    play("tap with a weak contact", {{{0, 1, 0}, 2}, {{0, 0, 0}}, {{0, 1, 0}, 2}}, "PT");
+    play("a very short tap", {{{0, 3, 0}, 2}}, "PT");
     play("two taps", {{{0, 3, 0}, 3}, {{0, 0, 0}, 4}, {{0, 3, 0}, 3}}, "PTPT");
     play("a single reading is a disturbance", {{{0, 1, 0}}}, "PR");
+    play("a slow tap", {{{0, 2, 0}, 30}}, "PT");
     play("a resting hand", {{{2, 3, 2}, 60}}, "PR");
     play("stroke to the back", {{{3, 0, 0}, 3}, {{2, 2, 0}, 2}, {{0, 3, 0}, 3}, {{0, 0, 3}, 3}}, "PFR");
     play("stroke to the front", {{{0, 0, 3}, 3}, {{0, 3, 0}, 3}, {{3, 0, 0}, 3}}, "PBR");

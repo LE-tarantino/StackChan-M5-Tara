@@ -52,6 +52,10 @@ int main()
     text("¡Hola!", "happy");
     text("Er sagte: „Danke“", "happy");
     text("Lo siento, no puedo.", "sad");
+    text("Olá! Tudo bem?", "happy");
+    text("Obrigado, está perfeito.", "happy");
+    text("Infelizmente não consigo.", "sad");
+    text("Eu não sei.", "doubtful");
     text("Er druckt gerade noch.", "");
     text("Sadler's Wells", "");
     text("The Holland trip", "");

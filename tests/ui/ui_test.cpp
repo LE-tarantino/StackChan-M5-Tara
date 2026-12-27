@@ -484,7 +484,7 @@ int main(int argc, char** argv)
         check(scroll(scr), "past the switch");
     };
     {  // Visibility of the apps
-        for (int lang = 0; lang < 4; lang++) {
+        for (int lang = 0; lang < LANGUAGE_COUNT; lang++) {
             setLanguage(lang);
             SettingsView v(scr, Page::Interface);
             step = [&]() { v.update(); };
@@ -1488,7 +1488,7 @@ int main(int argc, char** argv)
         tap(100, 109);
         tap(240, 190);
         check(logged("restart"), "reboot after the question");
-        for (int lang = 0; lang < 4; lang++) {
+        for (int lang = 0; lang < LANGUAGE_COUNT; lang++) {
             setLanguage(lang);
             for (auto [p, n] : {std::pair{Page::Main, "main"},
                                 {Page::Apps, "apps"},

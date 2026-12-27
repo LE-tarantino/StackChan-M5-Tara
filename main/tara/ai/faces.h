@@ -33,5 +33,5 @@ const Face* findFace(std::string_view name);
 // Lower case, every separator a single space, also at the beginning and at the end. So words can be found as a whole.
 std::string plainWords(std::string_view text);
 
-// The face that goes with a sentence in one of the four languages, nullptr if nothing speaks for one
+// The face that goes with a sentence in one of the languages, nullptr if nothing speaks for one
 const Face* faceForText(std::string_view text);

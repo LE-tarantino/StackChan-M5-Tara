@@ -10,7 +10,7 @@ This is a hobby project: there is no guaranteed response time and no bounty.
 ## What is protected
 
 - Wi-Fi names and passwords, access keys, addresses and the list of devices are stored encrypted (AES-256-GCM). The key is
-  derived from a phrase that the user chooses. Details are in the README.
+  derived from a phrase that the user chooses. Details are in the [user guide](docs/USER_GUIDE.md#encryption).
 - The setup page only runs while its QR code is visible. It needs a six-digit code and never shows stored keys again.
 - Receiving messages is off by default and needs a key that the device generates.
 - The AI assistant cannot open gates, doors or garages, and cannot start scenes, scripts, buttons or automations, without a

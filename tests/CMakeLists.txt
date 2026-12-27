@@ -43,14 +43,14 @@ function(add_program name)
     endif()
 endfunction()
 
-# The views, in every combination that matters: language 0 German, 1 English, 2 French, 3 Spanish
+# The views, in every combination that matters: language 0 German, 1 English, 2 French, 3 Spanish, 4 and 5 Portuguese
 file(GLOB UI_SOURCES CONFIGURE_DEPENDS "${TARA}/ui/fonts/*.c" "${TARA}/ui/*.c" "${TARA}/ui/*.cpp" "${TARA}/settings/*.cpp"
     "${TARA}/home/home_view.cpp" "${TARA}/home/home_areas.cpp" "${TARA}/home/home_pages.cpp" "${TARA}/notes/notes.cpp" "${TARA}/notes/notes_view.cpp"
     "${TARA}/printer/*.cpp" "${TARA}/core/clock.cpp" "${TARA}/core/config_common.cpp" "${TARA}/core/texts.cpp")
 list(REMOVE_ITEM UI_SOURCES "${TARA}/printer/moonraker.cpp")
 add_program(ui_test ui/ui_test.cpp ${UI_SOURCES})
 target_link_libraries(ui_test PRIVATE lvgl m)
-foreach(variant "0;1" "1;0")
+foreach(variant "0;1" "1;0" "4;0" "5;1")
     list(GET variant 0 language)
     list(GET variant 1 dark)
     set(folder "${CMAKE_CURRENT_BINARY_DIR}/ui_${language}_${dark}")

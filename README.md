@@ -30,7 +30,7 @@ For the StackChan K151 (CoreS3, ESP32-S3). A private project, not affiliated wit
 - **A lively face.** 16 expressions that follow the conversation and change by themselves while the StackChan waits.
 - **Receive messages.** Any device in your network can send one with a simple HTTP request.
 - **Your data stays yours.** Keys, passwords, addresses and the device list are encrypted with a phrase that only you know.
-- **Four languages.** English, German, French and Spanish, and a dark and a light design.
+- **Six languages.** English, German, French, Spanish, and Portuguese as spoken in Portugal and in Brazil, and a dark and a light design.
 
 ## Compared with the factory firmware
 
@@ -48,7 +48,7 @@ comparison refers to that version and to the [M5Stack documentation](https://doc
 | 3D printer | – | Monitor and control for Klipper printers, adjustable to the printer |
 | Home Assistant | By voice, through a separate MCP plugin | Built in: by touch and by voice |
 | Messages from your network | – | Pop-up, list, sound, LEDs, read aloud |
-| Menu languages | English | English, German, French, Spanish |
+| Menu languages | English | English, German, French, Spanish, Portuguese (Portugal and Brazil) |
 | Stored Wi-Fi passwords and keys | Wi-Fi passwords are stored as plain text | Encrypted with AES-256-GCM and your phrase |
 | Protection of the servos | Limits and stall detection | Also rests a hot servo and limits how long a position is held. Tilt from 5° to 85° |
 | Status at a glance | LEDs for listening and speaking | LEDs also for errors, battery, messages and print progress |

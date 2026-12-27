@@ -7,14 +7,13 @@
 #include <algorithm>
 #include <cstdint>
 
-// LightTap: so weak or short that it may have been a disturbance
-enum class HeadPetGesture { None, Press, Tap, Release, SwipeForward, SwipeBackward, LightTap };
+enum class HeadPetGesture { None, Press, Tap, Release, SwipeForward, SwipeBackward };
 
 class HeadGestureRecognizer {
 public:
     static constexpr uint32_t PERIOD_MS = 30;  // between two readings
 
-    // Takes the strength (0 to 3) of the three areas. Every touch ends with Tap, LightTap or Release.
+    // Takes the strength (0 to 3) of the three areas. Every touch ends with Tap or Release.
     HeadPetGesture update(const uint8_t (&strength)[3], uint32_t now)
     {
         const int total = strength[0] + strength[1] + strength[2];
@@ -24,9 +23,7 @@ public:
             if (++empty_ < 2) return HeadPetGesture::None;
             touched_       = false;
             const bool tap = !swiped_ && readings_ >= 2 && last_ - start_ <= TAP_MAX_MS;
-            if (!tap) return HeadPetGesture::Release;
-            const bool firm = readings_ >= FIRM_READINGS && std::max({peak_[0], peak_[1], peak_[2]}) >= FIRM_STRENGTH;
-            return firm ? HeadPetGesture::Tap : HeadPetGesture::LightTap;
+            return tap ? HeadPetGesture::Tap : HeadPetGesture::Release;
         }
 
         const int position = (strength[2] - strength[0]) * 100 / total;  // -100 front to 100 back
@@ -51,12 +48,12 @@ public:
     // The last touch, for the log
     const uint8_t (&peak() const)[3] { return peak_; }
     uint32_t duration() const { return last_ - start_; }
+    bool stroked() const { return swiped_; }
 
 private:
     // A finger that settles between two areas moves the position by up to 50, a stroke to the next area by 100
     static constexpr int SWIPE_MIN       = 60;
-    static constexpr uint32_t TAP_MAX_MS = 800;  // a hand that rests on the head is no tap
-    static constexpr int FIRM_READINGS = 3, FIRM_STRENGTH = 2;
+    static constexpr uint32_t TAP_MAX_MS = 1000;  // a hand that rests on the head is no tap
 
     bool touched_ = false, swiped_ = false;
     int empty_ = 0, readings_ = 0, first_ = 0;

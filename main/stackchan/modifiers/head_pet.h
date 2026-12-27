@@ -21,8 +21,7 @@ namespace stackchan {
  */
 class HeadPetModifier : public Modifier {
 public:
-    // sure: false if it may have been a disturbance, because the touch was light or the servos were running
-    HeadPetModifier(std::function<void(bool sure)> onTap = {}, uint32_t restoreDelayMs = 3000)
+    HeadPetModifier(std::function<void()> onTap = {}, uint32_t restoreDelayMs = 3000)
         : _on_tap(std::move(onTap)), _restore_delay_ms(restoreDelayMs)
     {
         // Connect the signals
@@ -31,11 +30,8 @@ public:
                 _event_swipe = true;
             } else if (gesture == HeadPetGesture::Release) {
                 _event_release = true;
-            } else if (gesture == HeadPetGesture::Press) {
-                _event_press = true;
-            } else if (gesture == HeadPetGesture::Tap || gesture == HeadPetGesture::LightTap) {
-                _is_light_tap = gesture == HeadPetGesture::LightTap;
-                _event_tap    = true;
+            } else if (gesture == HeadPetGesture::Tap) {
+                _event_tap = true;
             }
         });
     }
@@ -57,15 +53,10 @@ public:
             _is_waiting_restore = false;
         }
 
-        if (_event_press) {
-            _event_press    = false;
-            _moved_at_press = stackchan.motion().isMoving();
-        }
-
         // The callback runs here and not in the task of the sensor, so it may use the display
         if (_event_tap) {
             _event_tap = false;
-            if (_on_tap) _on_tap(!_is_light_tap && !_moved_at_press && !stackchan.motion().isMoving());
+            if (_on_tap) _on_tap();
         }
 
         // The hand has let go
@@ -171,10 +162,7 @@ private:
     volatile bool _event_swipe   = false;
     volatile bool _event_release = false;
     volatile bool _event_tap     = false;
-    volatile bool _event_press   = false;
-    volatile bool _is_light_tap  = false;
-    bool _moved_at_press         = false;
-    std::function<void(bool sure)> _on_tap;
+    std::function<void()> _on_tap;
 
     // State machine
     bool _in_happy_state     = false;

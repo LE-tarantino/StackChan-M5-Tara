@@ -71,7 +71,7 @@ int main()
     c.answerBegins();
     stage.log.clear();
     c.tap();
-    expect("a tap during the answer ends it", "close hush asleep face:r text: ding:rest wake");
+    expect("a tap during the answer ends it", "hush close hush asleep face:r text: ding:rest wake");
     c.answerBegins();
     c.answerEnds();
     c.chatClosed();
@@ -98,7 +98,7 @@ int main()
     c.wakeWord();
     expect("the wake word works after an error", "normal awake open face:l text: deaf hush ding:listen");
     c.networkLost();
-    expect("Wi-Fi gone", "red close hush asleep face:r text: ding:rest wake");
+    expect("Wi-Fi gone", "red hush close hush asleep face:r text: ding:rest wake");
     c.networkLost();
     expect("gone at rest", "red");
     std::cout << bad << " failed\n";
