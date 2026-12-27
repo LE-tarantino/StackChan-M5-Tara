@@ -19,7 +19,10 @@ For the StackChan K151 (CoreS3, ESP32-S3). A private project, not affiliated wit
 [Controls and settings](#controls-and-settings) · [LEDs and sounds](#leds-and-sounds) · [Security](#security) ·
 [Problems](#problems) · [Development](#development) · [License and credits](#license-and-credits)
 
-**Every page and setting in detail, with pictures:** [User guide](docs/USER_GUIDE.md)
+**The two guides:**
+
+- [User guide](docs/USER_GUIDE.md): every page and setting in detail, with pictures
+- [Flashing guide](docs/FLASHING.md): how to install or update the ready-made firmware, step by step
 
 ## Highlights
 
@@ -109,13 +112,14 @@ You can [go back](#back-to-the-factory-firmware) at any time.
 
 ### Flash the ready-made firmware
 
-Download `StackChan-M5-Tara-<version>.zip` from the [releases](https://github.com/LE-tarantino/StackChan-M5-Tara/releases)
-and write it to the StackChan, in the browser or with esptool. There are two ways, and
-[Flash the ready-made firmware](docs/FLASHING.md) explains both step by step:
+Download the firmware from the [releases](https://github.com/LE-tarantino/StackChan-M5-Tara/releases) and write it to the
+StackChan, in the browser or with esptool. There are two ways, and the [flashing guide](docs/FLASHING.md) explains both step
+by step:
 
-- **Update:** five files. Wi-Fi, settings and the zero positions of the servos are kept. Also right when you come from the
-  factory firmware.
-- **New installation:** one file. Everything on the device is erased, and you calibrate the servos at the first start.
+- **Update:** `StackChan-M5-Tara-<version>.zip` with five files. Wi-Fi, settings and the zero positions of the servos are
+  kept. Also right when you come from the factory firmware.
+- **New installation:** `StackChan-M5-Tara-<version>-new-installation.bin`, one file. Everything on the device is erased, and
+  you calibrate the servos at the first start.
 
 ### Build it yourself
 
@@ -420,7 +424,7 @@ server.
 `partitions.csv` is the one of the factory firmware and has to stay like that. Your own `sdkconfig` does not follow later
 changes in `sdkconfig.defaults`: if you changed nothing in it, delete it after an update and build again.
 
-More: [user guide](docs/USER_GUIDE.md), [flashing](docs/FLASHING.md), [origin of the code](UPSTREAM.md).
+More: [user guide](docs/USER_GUIDE.md), [flashing guide](docs/FLASHING.md), [origin of the code](UPSTREAM.md).
 
 ## License and credits
 
