@@ -32,6 +32,11 @@ For the StackChan K151 (CoreS3, ESP32-S3). A private project, not affiliated wit
 - **Your data stays yours.** Keys, passwords, addresses and the device list are encrypted with a phrase that only you know.
 - **Six languages.** English, German, French, Spanish, and Portuguese as spoken in Portugal and in Brazil, and a dark and a light design.
 
+## AI Assistant performance
+The code responsible for AI processing and audio input/output has been completely rewritten to improve performance and enhance the overall user experience. The demo video showcases how the updated system handles user requests. It is an edited version of a complete conversation, with ChatGPT's waiting times shortened to reduce the overall video length. However, the actual response times have not been altered.
+
+https://github.com/user-attachments/assets/b2f54e80-e9b2-4b9b-8bb7-0d28bf5efabd
+
 ## Compared with the factory firmware
 
 The factory firmware is made for exploring the robot with the phone app StackChan World. This firmware is made for everyday
