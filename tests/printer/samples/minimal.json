@@ -1,0 +1,77 @@
+{
+ "objects": {
+  "result": {
+   "objects": [
+    "webhooks",
+    "print_stats",
+    "virtual_sdcard",
+    "toolhead",
+    "gcode_move",
+    "heater_bed",
+    "extruder",
+    "fan"
+   ]
+  }
+ },
+ "status": {
+  "result": {
+   "eventtime": 578243.5,
+   "status": {
+    "webhooks": {
+     "state": "ready",
+     "state_message": "Printer is ready"
+    },
+    "print_stats": {
+     "filename": "",
+     "total_duration": 0.0,
+     "print_duration": 0.0,
+     "filament_used": 1234.5,
+     "state": "standby",
+     "message": "",
+     "info": {
+      "total_layer": null,
+      "current_layer": null
+     }
+    },
+    "virtual_sdcard": {
+     "progress": 0.0,
+     "is_active": false,
+     "file_position": 0
+    },
+    "toolhead": {
+     "extruder": "extruder",
+     "homed_axes": "xyz",
+     "position": [
+      10.0,
+      20.0,
+      5.2,
+      0.0
+     ]
+    },
+    "gcode_move": {
+     "gcode_position": [
+      10.0,
+      20.0,
+      5.2,
+      0.0
+     ],
+     "speed_factor": 1.0
+    },
+    "heater_bed": {
+     "temperature": 60.2,
+     "target": 60,
+     "power": 0.0
+    },
+    "extruder": {
+     "temperature": 24.6,
+     "target": 0,
+     "power": 0.0
+    },
+    "fan": {
+     "speed": 0.0,
+     "rpm": null
+    }
+   }
+  }
+ }
+}

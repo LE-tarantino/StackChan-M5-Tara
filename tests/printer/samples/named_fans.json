@@ -1,0 +1,115 @@
+{
+ "objects": {
+  "result": {
+   "objects": [
+    "webhooks",
+    "print_stats",
+    "virtual_sdcard",
+    "toolhead",
+    "gcode_move",
+    "motion_report",
+    "heater_bed",
+    "extruder",
+    "heater_generic chamber",
+    "temperature_sensor Chamber_Thermal_Protection_Sensor",
+    "fan_generic auxiliary_cooling_fan",
+    "fan_generic chamber_circulation_fan",
+    "fan_generic cooling_fan",
+    "output_pin caselight",
+    "output_pin beeper"
+   ]
+  }
+ },
+ "status": {
+  "result": {
+   "eventtime": 578243.5,
+   "status": {
+    "webhooks": {
+     "state": "ready",
+     "state_message": "Printer is ready"
+    },
+    "print_stats": {
+     "filename": "box.gcode",
+     "total_duration": 3900.0,
+     "print_duration": 3600.0,
+     "filament_used": 1234.5,
+     "state": "paused",
+     "message": "",
+     "info": {
+      "total_layer": null,
+      "current_layer": null
+     }
+    },
+    "virtual_sdcard": {
+     "progress": 0.25,
+     "is_active": true,
+     "file_position": 0
+    },
+    "toolhead": {
+     "extruder": "extruder",
+     "homed_axes": "xyz",
+     "position": [
+      10.0,
+      20.0,
+      5.2,
+      0.0
+     ]
+    },
+    "gcode_move": {
+     "gcode_position": [
+      10.0,
+      20.0,
+      5.2,
+      0.0
+     ],
+     "speed_factor": 1.0
+    },
+    "motion_report": {
+     "live_velocity": 182.4,
+     "live_position": [
+      10.0,
+      20.0,
+      5.2,
+      0.0
+     ]
+    },
+    "heater_bed": {
+     "temperature": 60.2,
+     "target": 60,
+     "power": 0.0
+    },
+    "extruder": {
+     "temperature": 210.0,
+     "target": 210,
+     "power": 0.0
+    },
+    "heater_generic chamber": {
+     "temperature": 48.0,
+     "target": 50,
+     "power": 0.0
+    },
+    "temperature_sensor Chamber_Thermal_Protection_Sensor": {
+     "temperature": 47.0
+    },
+    "fan_generic auxiliary_cooling_fan": {
+     "speed": 0.3,
+     "rpm": null
+    },
+    "fan_generic chamber_circulation_fan": {
+     "speed": 0.7,
+     "rpm": null
+    },
+    "fan_generic cooling_fan": {
+     "speed": 1.0,
+     "rpm": null
+    },
+    "output_pin caselight": {
+     "value": 1.0
+    },
+    "output_pin beeper": {
+     "value": 0.0
+    }
+   }
+  }
+ }
+}

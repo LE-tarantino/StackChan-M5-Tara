@@ -1,0 +1,147 @@
+/*
+ * SPDX-FileCopyrightText: 2026 M5Stack Technology CO LTD
+ *
+ * SPDX-License-Identifier: MIT
+ */
+#pragma once
+#include "../modifiable.h"
+#include "../utils/random.h"
+#include <smooth_ui_toolkit.hpp>
+#include <hal/hal.h>
+#include <cstdint>
+
+namespace stackchan {
+
+class SpeakingModifier : public Modifier {
+public:
+    /**
+     * @param destroyAfterMs how long to speak (0 = until removed)
+     * @param mouthIntervalMs interval of the mouth (180 ms by default)
+     * @param enableMotion whether the head moves a little while speaking
+     */
+    SpeakingModifier(uint32_t destroyAfterMs = 0, uint32_t mouthIntervalMs = 180, bool enableMotion = true)
+        : _mouth_interval_ms(mouthIntervalMs), _enable_motion(enableMotion)
+    {
+        uint32_t now = GetHAL().millis();
+
+        // Time of destruction
+        if (destroyAfterMs > 0) {
+            _destroy_at   = now + destroyAfterMs;
+            _has_lifetime = true;
+        }
+
+        // Time of the mouth
+        _next_mouth_tick = now + _mouth_interval_ms;
+
+        // Time of the movement
+        if (_enable_motion) {
+            _next_motion_tick = now + Random::getInstance().getInt(1000, 2000);
+        }
+
+        _need_get_prev_angles = true;
+    }
+
+    void _update(Modifiable& stackchan) override
+    {
+        if (!stackchan.hasAvatar()) {
+            return;
+        }
+
+        uint32_t now = GetHAL().millis();
+
+        // Destruction
+        if (_has_lifetime && now >= _destroy_at) {
+            stackchan.avatar().mouth().setWeight(0);  // close the mouth
+            requestDestroy();
+            return;
+        }
+
+        // Animation of the mouth
+        if (now >= _next_mouth_tick) {
+            _next_mouth_tick = now + _mouth_interval_ms;
+            animate_mouth(stackchan.avatar());
+        }
+
+        // Small movements of the head
+        if (_enable_motion && now >= _next_motion_tick) {
+            // Random time until the next movement (1.5 to 2.5 s)
+            _next_motion_tick = now + Random::getInstance().getInt(1500, 2500);
+            perform_subtle_speaking_motion(stackchan);
+        }
+    }
+
+private:
+    void animate_mouth(avatar::Avatar& avatar)
+    {
+        _is_mouth_open = !_is_mouth_open;
+        auto& random   = Random::getInstance();
+
+        int weight = _is_mouth_open ? random.getInt(_open_min_weight, _open_max_weight)
+                                    : random.getInt(_close_min_weight, _close_max_weight);
+
+        avatar.mouth().setWeight(weight);
+    }
+
+    void perform_subtle_speaking_motion(Modifiable& stackchan)
+    {
+        auto& motion = stackchan.motion();
+        if (motion.isMoving()) {
+            return;
+        }
+
+        uitk::Vector2i current_actual_angles = motion.getCurrentAngles();
+
+        if (_need_get_prev_angles) {
+            _prev_angles          = current_actual_angles;
+            _need_get_prev_angles = false;
+        } else {
+            // If there is a large external movement
+            // sync the baseline angles to preventsnapping back to old position
+            const int32_t threshold = 300;
+            int32_t diff_x          = std::abs(current_actual_angles.x - _prev_angles.x);
+            int32_t diff_y          = std::abs(current_actual_angles.y - _prev_angles.y);
+
+            if (diff_x > threshold || diff_y > threshold) {
+                _prev_angles = current_actual_angles;
+            }
+        }
+
+        int32_t target_yaw   = _prev_angles.x;
+        int32_t target_pitch = _prev_angles.y;
+
+        int action = Random::getInstance().getInt(0, 10);
+        int speed  = Random::getInstance().getInt(100, 200);  // all movements are slow while speaking
+
+        if (action < 5) {
+            // Movement A: slight nod
+            target_pitch += Random::getInstance().getInt(-20, 50);
+        } else {
+            // Movement B: slight yaw drift
+            target_yaw += Random::getInstance().getInt(-40, 40);
+            target_pitch += Random::getInstance().getInt(-20, 20);
+        }
+
+        motion.moveWithSpeed(target_yaw, target_pitch, speed);
+    }
+
+    // Configuration
+    const int _open_min_weight  = 40;
+    const int _open_max_weight  = 80;
+    const int _close_min_weight = 0;
+    const int _close_max_weight = 20;
+
+    // Times
+    uint32_t _destroy_at       = 0;
+    uint32_t _next_mouth_tick  = 0;
+    uint32_t _next_motion_tick = 0;
+    uint32_t _mouth_interval_ms;
+
+    bool _has_lifetime         = false;
+    bool _enable_motion        = false;
+    bool _is_mouth_open        = false;
+    bool _need_get_prev_angles = true;
+
+    uitk::Vector2i _prev_angles;
+};
+
+}  // namespace stackchan

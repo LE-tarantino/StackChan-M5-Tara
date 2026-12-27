@@ -1,0 +1,64 @@
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Tests on a PC
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y libmbedtls-dev ninja-build
+      - run: cmake -S tests -B build/tests -G Ninja
+      - run: cmake --build build/tests
+      - run: ctest --test-dir build/tests --output-on-failure -j4
+      - name: Keep the pictures of all views
+        if: always()
+        run: python3 -m pip install --user --break-system-packages pillow && python3 tests/ui/to_png.py build/tests/ui_*/out
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: views
+          path: build/tests/ui_*/out/*.png
+
+  setup-page:
+    name: Setup page in a browser
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      # The page uses the font of the system. Roboto is the one of Android phones, the default font here is much wider
+      - name: Use the font of a phone
+        run: |
+          sudo apt-get update && sudo apt-get install -y fonts-roboto-unhinted
+          mkdir -p ~/.config/fontconfig
+          cp tests/setup_page/fonts.conf ~/.config/fontconfig/fonts.conf
+          fc-cache -f
+          fc-match system-ui | tee /dev/stderr | grep -q Roboto
+      - run: node tests/setup_page/setup_page_test.js
+
+  firmware:
+    name: Firmware
+    runs-on: ubuntu-24.04
+    container: espressif/idf:v6.1.1
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        shell: bash
+        run: |
+          . "$IDF_PATH/export.sh"
+          idf.py build

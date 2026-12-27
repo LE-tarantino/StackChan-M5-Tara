@@ -1,0 +1,24 @@
+{
+  "idf.flashType": "UART",
+  "idf.flashBaudRate": "460800",
+  "idf.flashFullImage": false,
+  "idf.customExtraVars": {
+    "IDF_TARGET": "esp32s3"
+  },
+  "idf.enableUpdateSrcsToCMakeListsFile": false,
+  "idf.extensionActivationMode": "always",
+  "C_Cpp.intelliSenseEngine": "default",
+  "files.exclude": {
+    "build": true,
+    "managed_components": true
+  },
+  "cmake.configureOnOpen": false,
+  "cmake.configureOnEdit": false,
+  "cmake.automaticReconfigure": false,
+  "cmake.autoSelectActiveFolder": false,
+  "cmake.options.advanced": {
+    "build": { "statusBarVisibility": "inherit", "inheritDefault": "hidden" },
+    "launch": { "statusBarVisibility": "inherit", "inheritDefault": "hidden" },
+    "debug": { "statusBarVisibility": "inherit", "inheritDefault": "hidden" }
+  }
+}

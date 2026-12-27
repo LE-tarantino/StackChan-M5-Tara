@@ -1,0 +1,180 @@
+{
+ "objects": {
+  "result": {
+   "objects": [
+    "webhooks",
+    "print_stats",
+    "virtual_sdcard",
+    "toolhead",
+    "gcode_move",
+    "motion_report",
+    "heater_bed",
+    "extruder",
+    "fan",
+    "mmu",
+    "gcode_macro T0",
+    "gcode_macro T1",
+    "gcode_macro T2",
+    "gcode_macro T3",
+    "gcode_macro T4",
+    "gcode_macro T5"
+   ]
+  }
+ },
+ "status": {
+  "result": {
+   "eventtime": 578243.5,
+   "status": {
+    "webhooks": {
+     "state": "ready",
+     "state_message": "Printer is ready"
+    },
+    "print_stats": {
+     "filename": "mmu.gcode",
+     "total_duration": 3900.0,
+     "print_duration": 3600.0,
+     "filament_used": 1234.5,
+     "state": "printing",
+     "message": "",
+     "info": {
+      "total_layer": null,
+      "current_layer": null
+     }
+    },
+    "virtual_sdcard": {
+     "progress": 0.25,
+     "is_active": true,
+     "file_position": 0
+    },
+    "toolhead": {
+     "extruder": "extruder",
+     "homed_axes": "xyz",
+     "position": [
+      10.0,
+      20.0,
+      5.2,
+      0.0
+     ]
+    },
+    "gcode_move": {
+     "gcode_position": [
+      10.0,
+      20.0,
+      5.2,
+      0.0
+     ],
+     "speed_factor": 1.0
+    },
+    "motion_report": {
+     "live_velocity": 182.4,
+     "live_position": [
+      10.0,
+      20.0,
+      5.2,
+      0.0
+     ]
+    },
+    "heater_bed": {
+     "temperature": 60.2,
+     "target": 60,
+     "power": 0.0
+    },
+    "extruder": {
+     "temperature": 215.0,
+     "target": 215,
+     "power": 0.0
+    },
+    "fan": {
+     "speed": 0.8,
+     "rpm": null
+    },
+    "mmu": {
+     "enabled": true,
+     "num_gates": 6,
+     "gate": 2,
+     "tool": 2,
+     "filament": "Loaded",
+     "action": "Idle",
+     "gate_status": [
+      1,
+      2,
+      1,
+      0,
+      -1,
+      -1
+     ],
+     "gate_material": [
+      "PLA",
+      "PETG",
+      "ABS",
+      "",
+      "ASA",
+      ""
+     ],
+     "gate_filament_name": [
+      "Matte White",
+      "",
+      "Deep Blue",
+      "",
+      "",
+      ""
+     ],
+     "gate_color": [
+      "ffffff",
+      "#00AA00FF",
+      "blue",
+      "",
+      "",
+      ""
+     ],
+     "gate_color_rgb": [
+      [
+       1.0,
+       1.0,
+       1.0
+      ],
+      [
+       0.0,
+       0.67,
+       0.0
+      ],
+      [
+       0.0,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       0.0,
+       0.0
+      ],
+      [
+       0.0,
+       0.0,
+       0.0
+      ],
+      [
+       0.0,
+       0.0,
+       0.0
+      ]
+     ],
+     "gate_spool_id": [
+      3,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+     ]
+    },
+    "gcode_macro T0": {},
+    "gcode_macro T1": {},
+    "gcode_macro T2": {},
+    "gcode_macro T3": {},
+    "gcode_macro T4": {},
+    "gcode_macro T5": {}
+   }
+  }
+ }
+}

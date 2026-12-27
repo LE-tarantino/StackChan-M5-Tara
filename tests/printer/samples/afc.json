@@ -1,0 +1,154 @@
+{
+ "objects": {
+  "result": {
+   "objects": [
+    "webhooks",
+    "print_stats",
+    "virtual_sdcard",
+    "toolhead",
+    "gcode_move",
+    "motion_report",
+    "heater_bed",
+    "extruder",
+    "fan",
+    "AFC",
+    "AFC_stepper lane1",
+    "AFC_stepper lane2",
+    "AFC_stepper lane3",
+    "AFC_stepper lane4"
+   ]
+  }
+ },
+ "status": {
+  "result": {
+   "eventtime": 578243.5,
+   "status": {
+    "webhooks": {
+     "state": "ready",
+     "state_message": "Printer is ready"
+    },
+    "print_stats": {
+     "filename": "",
+     "total_duration": 0.0,
+     "print_duration": 0.0,
+     "filament_used": 1234.5,
+     "state": "standby",
+     "message": "",
+     "info": {
+      "total_layer": null,
+      "current_layer": null
+     }
+    },
+    "virtual_sdcard": {
+     "progress": 0.0,
+     "is_active": false,
+     "file_position": 0
+    },
+    "toolhead": {
+     "extruder": "extruder",
+     "homed_axes": "xyz",
+     "position": [
+      10.0,
+      20.0,
+      5.2,
+      0.0
+     ]
+    },
+    "gcode_move": {
+     "gcode_position": [
+      10.0,
+      20.0,
+      5.2,
+      0.0
+     ],
+     "speed_factor": 1.0
+    },
+    "motion_report": {
+     "live_velocity": 182.4,
+     "live_position": [
+      10.0,
+      20.0,
+      5.2,
+      0.0
+     ]
+    },
+    "heater_bed": {
+     "temperature": 60.2,
+     "target": 60,
+     "power": 0.0
+    },
+    "extruder": {
+     "temperature": 25.0,
+     "target": 0,
+     "power": 0.0
+    },
+    "fan": {
+     "speed": 0.0,
+     "rpm": null
+    },
+    "AFC": {
+     "current_load": "lane2",
+     "current_state": "Idle",
+     "lanes": [
+      "lane1",
+      "lane2",
+      "lane3",
+      "lane4"
+     ]
+    },
+    "AFC_stepper lane1": {
+     "name": "lane1",
+     "prep": true,
+     "load": true,
+     "tool_loaded": false,
+     "material": "PLA",
+     "color": "#1E88E5",
+     "filament_name": "",
+     "spool_vendor": "Example",
+     "spool_id": null,
+     "weight": 812.4,
+     "status": "None"
+    },
+    "AFC_stepper lane2": {
+     "name": "lane2",
+     "prep": true,
+     "load": true,
+     "tool_loaded": true,
+     "material": "PETG",
+     "color": "#FDD835",
+     "filament_name": "",
+     "spool_vendor": "Example",
+     "spool_id": null,
+     "weight": 240.0,
+     "status": "Tooled"
+    },
+    "AFC_stepper lane3": {
+     "name": "lane3",
+     "prep": false,
+     "load": false,
+     "tool_loaded": false,
+     "material": "",
+     "color": "",
+     "filament_name": "",
+     "spool_vendor": null,
+     "spool_id": null,
+     "weight": 0,
+     "status": "None"
+    },
+    "AFC_stepper lane4": {
+     "name": "lane4",
+     "prep": true,
+     "load": true,
+     "tool_loaded": false,
+     "material": "TPU",
+     "color": "#43A047",
+     "filament_name": "",
+     "spool_vendor": "Example",
+     "spool_id": null,
+     "weight": 990,
+     "status": "None"
+    }
+   }
+  }
+ }
+}
