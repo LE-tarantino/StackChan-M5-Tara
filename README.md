@@ -159,12 +159,15 @@ First choose Settings, System, Reset, "Erase all data", so that no keys stay beh
 ![Choosing a phrase, connecting to Wi-Fi, scanning the QR code](docs/images/first_start.png)
 
 1. **Choose a language and calibrate the servos,** if the device asks for it. The motors are off meanwhile: turn the head by
-   hand until it looks straight ahead and the display is upright. Until then the head does not move.
+   hand until the display is vertical and faces the front (not up), centred between the feet. Until then the head does not
+   move.
 2. **Choose a phrase** with 8 to 64 characters. It encrypts your data and is stored nowhere, so nobody can recover it. You
    also decide whether the device asks for it when it is switched on or unlocks itself.
 3. **Connect to Wi-Fi.**
 4. **Scan the QR code** under Settings, System, "Set up with your phone". On the page that opens, enter keys and addresses
    and pick your Home Assistant devices. Fill in only what you want to use. The other settings are there, too.
+   If you leave out the port of an address, 7125 is used for the printer and 8123 for Home Assistant (443 with `https://`).
+   Add your own port after a colon, for example `192.168.1.100:7126`.
 
 <details>
 <summary>What the setup page looks like</summary>

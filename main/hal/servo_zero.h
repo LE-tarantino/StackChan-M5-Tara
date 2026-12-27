@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 LE-Tarantino
 // SPDX-License-Identifier: MIT
 
-// The zero positions of the servos: raw values at which the head looks straight ahead and the display is upright.
+// The zero positions of the servos: raw values at which the display is vertical and faces the front.
 // Without access to the device, so that it can be tested on a PC. One step is 0.3125 degrees.
 #pragma once
 #include <cstdlib>
@@ -26,7 +26,7 @@ constexpr bool known(int yaw, int pitch, int mark)
     return mark == DONE || yaw != YAW || pitch != PITCH;
 }
 
-// Further away the head was probably not straight during the calibration
+// Further away the head was probably in a wrong position during the calibration
 inline bool usual(int yaw, int pitch)
 {
     return std::abs(yaw - YAW) <= USUAL_RANGE && std::abs(pitch - PITCH) <= USUAL_RANGE;

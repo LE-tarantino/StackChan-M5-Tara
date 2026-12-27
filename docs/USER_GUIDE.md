@@ -1,6 +1,6 @@
 # StackChan M5 Tara: User guide
 
-Firmware 1.22.0 · 2026-12-27
+Firmware 1.22.2 · 2026-12-27
 
 **Contents:** [At a glance](#at-a-glance) · [First-time setup](#first-time-setup) · [Everyday operation](#everyday-operation) · [AI assistant](#ai-assistant) ·
 [3D printer](#3d-printer) · [Home Assistant](#home-assistant) · [Messages](#messages) · [Settings](#settings) ·
@@ -43,13 +43,15 @@ Connect USB-C to the port in the base, or press the power button on the left sid
 
 ### 2. Language and motors
 
-A new device first asks for the language. It then needs to know at which position of its motors the head looks straight
-ahead. The factory firmware stores this zero position, and it is kept when you install this firmware as an update. After a
-new installation it is missing. The head then stays still until you have done this:
+A new device first asks for the language. It then needs to know at which position of its motors the display faces the
+front. The factory firmware stores this zero position, and it is kept when you install this firmware as an update. After
+a new installation it is missing. The head then stays still until you have done this:
 
 1. The page **Calibrate servos** opens and switches the motors off.
-2. Slowly turn the head by hand until it looks straight ahead and the display is upright. Never use force.
-3. Tap **Head is straight** and let go of the head. It moves to the front and looks up slightly.
+2. Slowly turn the head by hand into this position, and never use force:
+   - The display is **vertical and faces the front**, like a picture on a wall. It must not face up to the ceiling.
+   - The head points to the middle between the two feet, not to the left or right.
+3. Tap **Position is right** and let go of the head. The display then faces the front and is tilted slightly up.
 4. If that is right, tap **Yes, it is**. Otherwise tap **No, again**.
 
 ![A new device: language, calibrating the servos, check, question about an unusual position](images/guide/20_new_device.png)
@@ -126,7 +128,7 @@ below show what you need to get started.
 
 | Field | What to enter |
 |---|---|
-| Address | The IP address of Moonraker. The port is usually 7125. |
+| Address | The IP address or name of Moonraker, for example `192.168.1.100`. Without a port, 7125 is used. See “Your own ports” below. |
 | API key | Only if [Moonraker asks for one](https://moonraker.readthedocs.io/en/latest/external_api/authorization/) |
 | Design the printer pages | Optional. Choose what each page of the printer app shows, see “Design your own printer pages”. The printer must be switched on. |
 
@@ -134,7 +136,7 @@ below show what you need to get started.
 
 | Field | What to enter |
 |---|---|
-| Address | For example `http://homeassistant.local:8123` |
+| Address | For example `http://homeassistant.local`. Without a port, 8123 is used, or 443 with `https://`. See “Your own ports” below. |
 | Access token | A long-lived access token. Create it in Home Assistant in your [user profile, Security](https://www.home-assistant.io/docs/authentication/). A separate user without administrator rights is enough. |
 | Load devices from Home Assistant | Fetches all devices, grouped by room. Tick what you want on the StackChan, 72 at most. |
 | Select all lights, covers and locks | Ticks all of these at once |
@@ -142,6 +144,23 @@ below show what you need to get started.
 | Remove all | Empties the selection. This takes effect only when you save. |
 | ↑ and × | Moves a chosen device up within its room, or removes it |
 | Design the Home Assistant pages | Optional. Choose which devices share a page, see “Design your own Home Assistant pages”. |
+
+#### Your own ports
+
+If you leave out the port, the StackChan uses the usual one. If your printer or Home Assistant listens on another port, add
+it to the address after a colon, without a space:
+
+| | You enter | The StackChan uses |
+|---|---|---|
+| Printer | `192.168.1.100` | Port 7125, the default of Moonraker |
+| Printer | `192.168.1.100:7126` | Port 7126 |
+| Home Assistant | `http://homeassistant.local` | Port 8123, the default of Home Assistant |
+| Home Assistant | `http://homeassistant.local:8124` | Port 8124 |
+| Home Assistant | `https://ha.example.com` | Port 443, the default of https |
+| Home Assistant | `https://ha.example.com:8443` | Port 8443 |
+
+The next time you open the page, it shows the port that is used, except for port 443 with `https://`. The printer is
+always reached without encryption (`http`).
 
 #### Messages tab
 
@@ -504,7 +523,7 @@ you also turn on “Move to base position”, the head moves there when a print 
 |---|---|
 | No printer set up yet | **Open settings** and enter the address |
 | Connecting to Wi-Fi, Connecting to printer | Wait a moment |
-| Printer not reachable | Check whether the printer is on, and check its address. The page also shows the cause, an error number and the Wi-Fi signal, which help to find the reason. |
+| Printer not reachable | Check whether the printer is on, and check its address and port. The page also shows the cause, an error number and the Wi-Fi signal, which help to find the reason. |
 | Printer is busy, Waiting for a reply | Wait, the printer is working |
 | Klipper is not ready | Read the message on the printer itself |
 | Login required: API key missing | Enter the Moonraker API key on the setup page |
@@ -516,7 +535,7 @@ you also turn on “Move to base position”, the head moves there when a print 
 
 | Setting | What it does |
 |---|---|
-| Address | Opens a number pad for the IP address. Add a port with a colon if it is not 7125. |
+| Address | Opens a number pad for the IP address. Without a port, 7125 is used. Add another one after a colon, for example `192.168.1.100:7126`. |
 | Face and sound on print end | Turns face, sounds, head movement and the white progress bar on the LEDs on or off |
 | Set up with your phone | Opens the QR page, for example for host names or an API key |
 | Show the app, Display | See “Settings every app has” |
@@ -583,14 +602,14 @@ Open the setup page on your phone or PC, choose the Home Assistant tab and tap *
 | Home Assistant is not set up yet | **Open settings**, then enter address and token on your phone |
 | No devices selected yet | Load and tick devices on the setup page |
 | Connecting ... | Wait a moment |
-| Home Assistant not reachable | Check the address, the Wi-Fi and whether Home Assistant is running |
+| Home Assistant not reachable | Check the address and port, the Wi-Fi and whether Home Assistant is running |
 | Home Assistant rejects the token | Create a new token and enter it |
 
 ### Settings: Apps, Home Assistant
 
 | Setting | What it does |
 |---|---|
-| Address | Shows the address. A tap opens the QR page to change it. |
+| Address | Shows the address. A tap opens the QR page to change it. Without a port, 8123 is used, or 443 with `https://`. |
 | Key | Opens the page for the access token |
 | Devices | Shows how many are selected. A tap opens the QR page to change the selection. |
 | Show the app, Display | See “Settings every app has” |
@@ -832,10 +851,10 @@ Shows the QR code of the setup page with all settings in the browser, see “Ent
 
 ### System: Calibrate servos
 
-Repeat the calibration if the head looks to the side or is tilted although the base position is set to straight ahead. The
-steps are described under “Language and motors”. The page also shows the current raw values of both motors. Write them down
-when the head is straight if you want to compare them later. If a value is far from the usual one, the page asks before it
-stores it. Without a calibration the base position cannot be set, so its page leads here.
+Repeat the calibration if the head looks to the side or is tilted although the base position is set to straight ahead.
+The steps are described under “Language and motors”. The page also shows the current raw values of both motors. Write
+them down when the head is in the right position if you want to compare them later. If a value is far from the usual
+one, the page asks before it stores it. Without a calibration the base position cannot be set, so its page leads here.
 
 ## LED and sound signals
 

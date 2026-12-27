@@ -70,8 +70,8 @@ The StackChan restarts by itself afterwards. If not, press reset briefly.
 
 ## After a new installation
 
-The head stays still until you have calibrated the servos. Choose the language, slowly turn the head by hand until it looks
-straight ahead and the display is upright, and tap "Head is straight". The
+The head stays still until you have calibrated the servos. Choose the language, slowly turn the head by hand until the
+display is vertical and faces the front (not up), centred between the feet, and tap "Position is right". The
 [user guide](USER_GUIDE.md#2-language-and-motors) shows the steps.
 
 ## If it does not work

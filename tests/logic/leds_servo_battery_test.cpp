@@ -132,6 +132,8 @@ int main()
         ck("typical values from a calibration", known(YAW, PITCH, DONE));
         ck("interrupted calibration", !known(471, 633, HALF));
         ck("usual position", usual(471, 633) && usual(YAW - 48, PITCH + 48) && !usual(YAW, PITCH + 49) && !usual(YAW - 49, PITCH));
+        // The display faces up instead of forward: 80 to 90 degrees off, whichever way the raw values count
+        ck("display facing up is unusual", !usual(YAW, PITCH + 256) && !usual(YAW, PITCH - 256) && !usual(YAW, PITCH + 288) && !usual(YAW, PITCH - 288));
     }
     using V  = ServoGuard::Verdict;
     auto run = [](int conf, auto f, int n) {
