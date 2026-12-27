@@ -13,7 +13,8 @@ install and no M5Stack account to create.
 
 For the StackChan K151 (CoreS3, ESP32-S3). A private project, not affiliated with M5Stack. MIT license.
 
-**Contents:** [Highlights](#highlights) · [Compared with the factory firmware](#compared-with-the-factory-firmware) ·
+**Contents:** [Highlights](#highlights) · [AI Assistant performance](#ai-assistant-performance) ·
+[Compared with the factory firmware](#compared-with-the-factory-firmware) ·
 [What you need](#what-you-need) · [Install](#install) · [First start](#first-start) · [The apps](#the-apps) ·
 [Controls and settings](#controls-and-settings) · [LEDs and sounds](#leds-and-sounds) · [Security](#security) ·
 [Problems](#problems) · [Development](#development) · [License and credits](#license-and-credits)
@@ -33,7 +34,8 @@ For the StackChan K151 (CoreS3, ESP32-S3). A private project, not affiliated wit
 - **Six languages.** English, German, French, Spanish, and Portuguese as spoken in Portugal and in Brazil, and a dark and a light design.
 
 ## AI Assistant performance
-The code responsible for AI processing and audio input/output has been completely rewritten to improve performance and enhance the overall user experience. The demo video showcases how the updated system handles user requests. It is an edited version of a complete conversation, with ChatGPT's waiting times shortened to reduce the overall video length. However, the actual response times have not been altered.
+
+The code responsible for AI processing and audio input/output has been completely rewritten to improve performance and enhance the overall user experience. The demo video showcases how the updated system handles user requests. It is an edited version of a longer conversation: one question and the waiting times during internet searches were cut. The rest runs at original speed.
 
 https://github.com/user-attachments/assets/b2f54e80-e9b2-4b9b-8bb7-0d28bf5efabd
 
