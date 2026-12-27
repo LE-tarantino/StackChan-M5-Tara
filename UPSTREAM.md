@@ -21,16 +21,17 @@ author.
 
 ## StackChan firmware
 
-Removed: all apps, the servers of M5Stack and XiaoZhi, Bluetooth, ESP-NOW, camera, video, the update over the air, the web
-page for setting up Wi-Fi and the calibration of the servos.
+Removed: all apps, the servers of M5Stack and XiaoZhi, Bluetooth, ESP-NOW, camera, video, the update over the air and the
+web page for setting up Wi-Fi.
 
 Changed:
 
 - `main/hal/board`: written anew for version 1.19.0. `board.cpp` replaces `stackchan.cc`.
 - `main/hal/hal.*`, `hal_io_expander.cpp`, `hal_network.cpp`, `hal_rtc.cpp`: trimmed. `hal_mcp.cpp` is gone, the tools of the assistant are
   in `main/tara/ai`.
-- `main/hal/hal_servo.cpp`: protection against blockage and heat (new: `servo_guard.h`), no calibration. The zero positions
-  that the factory firmware stored are still used.
+- `main/hal/hal_servo.cpp`: protection against blockage and heat (new: `servo_guard.h`). The zero positions that
+  the factory firmware stored are still used, without them the head stays still (new: `servo_zero.h`). The page for the
+  calibration is written anew in `main/tara/settings/calibrate_view.cpp`.
 - `main/hal/hal_head_touch.cpp`: tells tapping from stroking (new: `head_gesture.h`). A setting decides whether a tap on
   the head or on the display switches the microphone.
 - `main/hal/hal_wifi_setup.cpp`: new, leads to the Wi-Fi page of the settings.

@@ -91,7 +91,6 @@ Some things only the factory firmware can do. They were removed from this one:
 - Remote control by ESP-NOW, the dance app and the App Center
 - Bluetooth, camera, infrared and NFC. All but infrared already have a place in the settings, but no function yet
 - Updates over the air. New versions are installed with a USB cable
-- The page for calibrating the servos. The zero positions stored by the factory firmware are kept and used
 
 You can [go back](#back-to-the-factory-firmware) at any time.
 
@@ -111,8 +110,12 @@ You can [go back](#back-to-the-factory-firmware) at any time.
 ### Flash the ready-made firmware
 
 Download `StackChan-M5-Tara-<version>.zip` from the [releases](https://github.com/LE-tarantino/StackChan-M5-Tara/releases)
-and write its five files to the StackChan, in the browser or with esptool. [Flash the ready-made firmware](docs/FLASHING.md)
-explains it step by step.
+and write it to the StackChan, in the browser or with esptool. There are two ways, and
+[Flash the ready-made firmware](docs/FLASHING.md) explains both step by step:
+
+- **Update:** five files. Wi-Fi, settings and the zero positions of the servos are kept. Also right when you come from the
+  factory firmware.
+- **New installation:** one file. Everything on the device is erased, and you calibrate the servos at the first start.
 
 ### Build it yourself
 
@@ -136,11 +139,11 @@ If the PC does not find the StackChan, hold its reset button for about 3 seconds
 flash again. Then press reset briefly.
 
 > [!WARNING]
-> Never use `idf.py erase-flash`, "Erase Flash", "Erase all" or "Flash Full Image". They all delete the zero positions of
-> the servos, your Wi-Fi and all settings.
+> `idf.py erase-flash`, "Erase Flash", "Erase all" and "Flash Full Image" delete the zero positions of the servos, your Wi-Fi
+> and all settings. Only use them for a new installation. The head then stays still until you have calibrated the servos.
 
 > [!CAUTION]
-> Do not turn the head by hand while the device is on, and keep the area around it clear. There is no warranty.
+> Do not turn the head by hand while the device is on, except on the page "Calibrate servos", and keep the area around it clear. There is no warranty.
 
 ### Back to the factory firmware
 
@@ -151,10 +154,12 @@ First choose Settings, System, Reset, "Erase all data", so that no keys stay beh
 
 ![Choosing a phrase, connecting to Wi-Fi, scanning the QR code](docs/images/first_start.png)
 
-1. **Choose a phrase** with 8 to 64 characters. It encrypts your data and is stored nowhere, so nobody can recover it. You
+1. **Choose a language and calibrate the servos,** if the device asks for it. The motors are off meanwhile: turn the head by
+   hand until it looks straight ahead and the display is upright. Until then the head does not move.
+2. **Choose a phrase** with 8 to 64 characters. It encrypts your data and is stored nowhere, so nobody can recover it. You
    also decide whether the device asks for it when it is switched on or unlocks itself.
-2. **Connect to Wi-Fi.**
-3. **Scan the QR code** under Settings, System, "Set up with your phone". On the page that opens, enter keys and addresses
+3. **Connect to Wi-Fi.**
+4. **Scan the QR code** under Settings, System, "Set up with your phone". On the page that opens, enter keys and addresses
    and pick your Home Assistant devices. Fill in only what you want to use. The other settings are there, too.
 
 <details>
@@ -348,7 +353,7 @@ automation:
 ![Home Assistant, messages and settings in the light design](docs/images/light.png)
 
 The settings have five areas: **Apps**, **Interface** (display, language, time, system sounds), **Connections** (Wi-Fi,
-Bluetooth, NFC), **Sensors** (camera, proximity sensor) and **System** (security, reset, version, setup page). Bluetooth, NFC,
+Bluetooth, NFC), **Sensors** (camera, proximity sensor) and **System** (security, reset, version, setup page, servos). Bluetooth, NFC,
 camera and proximity sensor are only prepared, they have no function yet. You can change the settings in the browser on the
 setup page, too. The time comes from time servers that you can choose, or you set it by hand.
 
@@ -391,6 +396,7 @@ All limits, and what to do if the device is lost, are in [SECURITY.md](SECURITY.
 | The assistant rejects the key | Test it under Settings, Apps, AI assistant, OpenAI key |
 | The wake word is not recognised | Raise its sensitivity, or tap the head or the display, whichever you chose |
 | The head stops moving | The servo protection has stepped in. A blocked direction is free again after 30 seconds, a hot servo once it has cooled down |
+| The head does not move at all, or is crooked | Calibrate the servos under Settings, System |
 | No message arrives | Check that receiving is on, the app Messages is visible, and address and key are right |
 | Phrase forgotten | "Forgot" on the lock screen deletes the protected data. Then set it up again |
 | The printer app shows wrong or no values | Fill the fields yourself on the setup page with "Design the printer pages" |

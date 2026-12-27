@@ -4,6 +4,7 @@
 #include "head.h"
 #include "core/config.h"
 #include "core/sys.h"
+#include "leds.h"
 #include <algorithm>
 #include <hal/hal.h>
 #include <stackchan/stackchan.h>
@@ -40,4 +41,26 @@ void sys::headAngles(int& yaw, int& pitch)
 void sys::headMove(int yaw, int pitch)
 {
     headTo(yaw, pitch);
+}
+
+bool sys::headCalibrated()
+{
+    return GetHAL().servoCalibrated();
+}
+
+void sys::headFree(bool on)
+{
+    GetHAL().setHeadFree(on);
+}
+
+bool sys::headRead(int& yaw, int& pitch)
+{
+    return GetHAL().readServos(yaw, pitch);
+}
+
+bool sys::headStoreZero(int yaw, int pitch)
+{
+    const bool ok = GetHAL().storeServoZero(yaw, pitch);
+    if (!ok) leds::error();
+    return ok;
 }

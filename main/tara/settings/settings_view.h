@@ -7,6 +7,7 @@
 #include "core/sys.h"
 #include "core/texts.h"
 #include "ui/keyboard.h"
+#include "calibrate_view.h"
 #include "phrase_view.h"
 #include "ui/kit.h"
 #include "ui/numpad.h"
@@ -19,7 +20,7 @@ enum class Page {
     Ai, AiModel, AiSearch, AiVoice, AiKey, AiLanguage, AiWake, AiMotion,
     Home, HomeKey,
     Notes,
-    Display, Position, Language, Time, TimeZone, Clock, Sounds, Security, Phrase, PhraseAuto, Reset, Version, License,
+    Display, Position, Language, Time, TimeZone, Clock, Sounds, Security, Phrase, PhraseAuto, Servos, Reset, Version, License,
     Qr,
 };
 
@@ -62,6 +63,7 @@ private:
     std::unique_ptr<kit::Keyboard> keyboard_;
     std::unique_ptr<PhraseView> phrase_;
     bool phraseChanged_ = false;
+    std::unique_ptr<CalibrateView> calibrate_;
     // Number pad
     std::string input_;
     lv_obj_t *inputLabel_ = nullptr, *keys_ = nullptr;

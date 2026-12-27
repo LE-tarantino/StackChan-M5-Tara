@@ -25,6 +25,7 @@
 #include <notes/notes_view.h>
 #include <printer/moonraker.h>
 #include <printer/printer_view.h>
+#include <settings/calibrate_view.h>
 #include <settings/settings_view.h>
 #include <smooth_ui_toolkit.hpp>
 #include <stackchan/stackchan.h>
@@ -170,6 +171,47 @@ static void runMenu(bool wifiSetup)
     }
 }
 
+// A new device first asks for the language and then has the servos calibrated. Until then the head stays still.
+// Whoever puts it off is asked again the next time the device is switched on.
+static void firstSteps()
+{
+    // Not after every restart from the assistant, that would be a nuisance
+    const bool language  = stored::number("tara", "lang", -1) < 0;
+    const bool calibrate = !GetHAL().servoCalibrated() && esp_reset_reason() != ESP_RST_SW;
+    std::unique_ptr<LanguageView> choice;
+    std::unique_ptr<CalibrateView> view;
+    bool chosen = !language, done = !calibrate;
+    if (chosen && done) return;
+    leds::wake(true);
+    while (!chosen || !done) {
+        GetHAL().feedTheDog();
+        LvglLockGuard lock;
+        GetHAL().bootLogo.reset();
+        if (!chosen && !choice) {
+            choice = std::make_unique<LanguageView>(lv_screen_active(), [&chosen](int i) {
+                setLanguage(i);
+                // configUpdate() would not write the default. The encrypted storage is still closed.
+                stored::setNumber("tara", "lang", i);
+                configLoad();
+                chosen = true;
+            });
+        }
+        if (chosen) choice.reset();
+        if (chosen && !done && !view) {
+            view = std::make_unique<CalibrateView>(lv_screen_active(), CalibrateView::Mode::First, [&done](bool) { done = true; });
+        }
+        if (view) view->update();
+        GetStackChan().update();
+        batteryUpdate(false);
+        leds::update();
+        standbyUpdate(-1);
+    }
+    leds::wake(false);
+    LvglLockGuard lock;
+    choice.reset();
+    view.reset();
+}
+
 // Set or enter the phrase. Only returns once the encrypted storage is open.
 static void unlock()
 {
@@ -232,6 +274,7 @@ extern "C" void app_main(void)
     }
 
     secrets::begin();
+    firstSteps();
     if (secrets::state() != secrets::State::Open) unlock();
     configLoad();
     wlanStoreBegin();

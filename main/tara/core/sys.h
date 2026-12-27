@@ -67,6 +67,11 @@ void setPreviewBrightness(int percent);  // -1 = back to normal
 // Head in tenths of a degree: positive yaw = to the left as seen by the viewer, positive pitch = up
 void headAngles(int& yaw, int& pitch);
 void headMove(int yaw, int pitch);
+// Zero positions of the motors in raw values (hal/servo_zero.h). Until they are known the head does not move.
+bool headCalibrated();
+void headFree(bool on);  // motors off, to turn the head by hand. Movements are ignored meanwhile.
+bool headRead(int& yaw, int& pitch);  // false = a motor does not answer
+bool headStoreZero(int yaw, int pitch);
 
 std::string timezoneRule();
 void setTimezone(const char* rule);

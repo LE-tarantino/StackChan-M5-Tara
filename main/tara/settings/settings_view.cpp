@@ -65,7 +65,8 @@ SettingsView::~SettingsView()
 
 void SettingsView::open(Page page)
 {
-    next_    = page;
+    // Without zero positions the head would not follow
+    next_    = page == Page::Position && !sys::headCalibrated() ? Page::Servos : page;
     pending_ = true;
 }
 
@@ -113,6 +114,7 @@ Page SettingsView::parentOf(Page page) const
         case Page::Camera:
         case Page::Proximity: return Page::Sensors;
         case Page::Security:
+        case Page::Servos:
         case Page::Reset:
         case Page::Version: return Page::System;
         default: return Page::Main;
@@ -126,6 +128,7 @@ void SettingsView::build()
     dialog_.close();
     pad_.close();
     phrase_.reset();
+    calibrate_.reset();
     lv_obj_clean(root_);  // before the keyboard, whose keys still point to its texts
     keyboard_.reset();
     setBgColor(root_, BG);  // the design may have changed
@@ -155,6 +158,9 @@ void SettingsView::build()
                 phraseChanged_ = changed;
                 open(Page::Security);
             });
+            return;
+        case Page::Servos:
+            calibrate_ = std::make_unique<CalibrateView>(root_, CalibrateView::Mode::Settings, [this](bool) { open(Page::System); });
             return;
         default: buildList(); break;
     }
@@ -229,6 +235,7 @@ std::vector<SettingsView::Entry> SettingsView::entries() const
             {tr(T::reset), tr(T::resetDetails), Page::Reset},
             {tr(T::version), sys::version(), Page::Version},
             {tr(T::setupTitle), tr(T::setupAll), Page::Qr},
+            {tr(T::servos), tr(sys::headCalibrated() ? T::servosDetails : T::servosMissing), Page::Servos},
         };
     }
     return {};
@@ -291,6 +298,7 @@ std::string SettingsView::title() const
         case Page::Clock: return tr(T::setClock);
         case Page::Sounds: return tr(T::systemSounds);
         case Page::Security: return tr(T::security);
+        case Page::Servos: return tr(T::servos);
         case Page::Reset: return tr(T::reset);
         case Page::Version: return tr(T::version);
         case Page::License: return LICENSES[license_].name;
@@ -1024,6 +1032,7 @@ void SettingsView::update()
         lastRefresh_ = lv_tick_get();
     }
     if (phrase_) phrase_->update();
+    if (calibrate_) calibrate_->update();
     pad_.update();
     toast_.update();
     if (phraseChanged_) {

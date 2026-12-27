@@ -1,6 +1,6 @@
 # StackChan M5 Tara: User guide
 
-Firmware 1.21.0 · 2026-12-27
+Firmware 1.22.0 · 2026-12-27
 
 **Contents:** [At a glance](#at-a-glance) · [First-time setup](#first-time-setup) · [Everyday operation](#everyday-operation) · [AI assistant](#ai-assistant) ·
 [3D printer](#3d-printer) · [Home Assistant](#home-assistant) · [Messages](#messages) · [Settings](#settings) ·
@@ -26,21 +26,38 @@ data.
 
 ### Safety
 
-- Never turn the head by hand while the device is on. This can damage the motors.
+- Never turn the head by hand while the device is on. This can damage the motors. The only exception is the page
+  “Calibrate servos”, which switches the motors off for it.
 - Keep the area around the head clear, because it moves by itself.
 - The head tilts only between 5° and 85°. The firmware keeps to this range and switches a blocked or hot motor off.
 - Keep your phrase in a safe place. Nobody can recover it.
 
 ## First-time setup
 
-You need a 2.4 GHz Wi-Fi network and a phone or PC in the same network. Everything after step 3 is optional: set up only
+You need a 2.4 GHz Wi-Fi network and a phone or PC in the same network. Everything after step 4 is optional: set up only
 the apps you want to use.
 
 ### 1. Turn it on
 
 Connect USB-C to the port in the base, or press the power button on the left side once.
 
-### 2. Set a phrase
+### 2. Language and motors
+
+A new device first asks for the language. It then needs to know at which position of its motors the head looks straight
+ahead. The factory firmware stores this zero position, and it is kept when you install this firmware as an update. After a
+new installation it is missing. The head then stays still until you have done this:
+
+1. The page **Calibrate servos** opens and switches the motors off.
+2. Slowly turn the head by hand until it looks straight ahead and the display is upright. Never use force.
+3. Tap **Head is straight** and let go of the head. It moves to the front and looks up slightly.
+4. If that is right, tap **Yes, it is**. Otherwise tap **No, again**.
+
+![A new device: language, calibrating the servos, check, question about an unusual position](images/guide/20_new_device.png)
+
+**Later** leaves the head still, and the page opens again the next time you switch the device on. You can also open it
+yourself under Settings, System, Calibrate servos.
+
+### 3. Set a phrase
 
 The phrase encrypts your Wi-Fi passwords, keys, addresses and device list on the StackChan. It is stored nowhere, so
 nobody can recover it for you.
@@ -59,7 +76,7 @@ nobody can recover it for you.
 
 You can change this choice later under Settings, System, Security.
 
-### 3. Connect to Wi-Fi
+### 4. Connect to Wi-Fi
 
 Without a stored network, the Wi-Fi page opens by itself after the phrase.
 
@@ -73,7 +90,7 @@ The on-screen keyboard works the same everywhere: the arrow switches to capitals
 further tap on that key shows brackets and accented letters (those of Portuguese when the menus are in Portuguese), and
 the key with the × deletes one character.
 
-### 4. Enter keys and devices on your phone
+### 5. Enter keys and devices on your phone
 
 Long keys are entered on a web page that the StackChan itself provides. The page also has almost all other settings, so
 you can set up the whole device from a phone or PC.
@@ -691,6 +708,7 @@ except the base position (**Save**), the date and time (**OK**) and text you typ
 | System | Reset | Turn off, restart, erase all data |
 | System | Version | Installed version, licences |
 | System | Set up with your phone | QR code, all settings in the browser |
+| System | Calibrate servos | Zero positions of the motors |
 
 “QR” means that you enter the value on your phone, on the page behind the QR code.
 
@@ -812,6 +830,13 @@ Shows the installed version and all open-source components. Tap a component to r
 
 Shows the QR code of the setup page with all settings in the browser, see “Enter keys and devices on your phone”.
 
+### System: Calibrate servos
+
+Repeat the calibration if the head looks to the side or is tilted although the base position is set to straight ahead. The
+steps are described under “Language and motors”. The page also shows the current raw values of both motors. Write them down
+when the head is straight if you want to compare them later. If a value is far from the usual one, the page asks before it
+stores it. Without a calibration the base position cannot be set, so its page leads here.
+
 ## LED and sound signals
 
 ### LEDs
@@ -879,6 +904,9 @@ Messages settings.
 | AI: does not answer | The assistant already tried to reconnect by itself. Check the Wi-Fi and try again later |
 | The wake word is not recognised | Check which word is chosen, raise the sensitivity, or tap the head or the display, whichever you chose |
 | The head stops moving | The motor protection has stepped in. A blocked direction is released after 30 seconds, and a motor that reached 65 °C rests until it is below 55 °C. |
+| The head does not move at all | Look under Settings, System, Calibrate servos. If it says “Not calibrated yet”, calibrate them |
+| The head is crooked | Calibrate the servos under Settings, System |
+| “The motors do not answer” | Switch the device off and on again. If it stays like that, the motors have no power or are defective |
 | The printer app shows wrong values or lacks some | Open Design the printer pages on the setup page and put the right values into the fields |
 | No message arrives | Check that **Receive messages** is on, that the Messages app is visible, and that the sending device uses the address and key from the setup page |
 | No sound | Check System sounds, the message volume and the volume of the voice |
@@ -897,8 +925,9 @@ extension:
 4. If the PC does not find the device, hold the reset button for about 3 seconds until the green light appears, let go,
    and flash again. Then press reset briefly.
 
-Never use **Erase Flash** or **Flash Full Image**, and leave **Erase all** switched off. They delete Wi-Fi, all settings
-and the zero position of the motors. The normal way keeps them.
+For an update, never use **Erase Flash** or **Flash Full Image**, and leave **Erase all** switched off. They delete Wi-Fi,
+all settings and the zero position of the motors. The normal way keeps them. If you want to start from scratch, that is
+allowed: set the device up again afterwards and calibrate the servos.
 
 ### Back to the factory firmware
 
@@ -1006,6 +1035,11 @@ The firmware checks both motors every 50 ms (`main/hal/servo_guard.h`). A blocke
 direction stays locked for 30 seconds. A motor that reaches 65 °C rests until it is below 55 °C. A position is held for
 5 seconds at most.
 
+The zero positions are in the unencrypted memory (`servo/zero_pos_1` and `servo/zero_pos_2`, as in the factory firmware).
+`main/hal/servo_zero.h` decides whether they can be trusted. If they are missing, no command reaches the motors. The same
+applies to exactly 460 and 620 without a calibration of this firmware, because the factory firmware and versions before
+1.22.0 write these values when the memory was erased.
+
 ### Wi-Fi and connections
 
 If signing in fails although the signal is good, `main/tara/device/wlan.cpp` changes the transmission power. If sending
@@ -1036,7 +1070,7 @@ ctest --test-dir build/tests --output-on-failure
 | `assistant` | A conversation against a simulated server: interruptions, lost connections, internet search, confirmation |
 | `printer` | Recognising printers, with the simulated answers |
 | `storage`, `hashes` | Encrypted storage, data of older versions, SHA-256 and PBKDF2 |
-| `leds_servo_battery`, `notes`, `faces`, `head_gesture`, `device_list` | LED colours, battery, motor protection, messages, faces, tapping and stroking, large homes in Home Assistant |
+| `leds_servo_battery`, `notes`, `faces`, `head_gesture`, `device_list` | LED colours, battery, motor protection, zero positions, messages, faces, tapping and stroking, large homes in Home Assistant |
 | `setup_settings` | Values and limits of the settings that come from the setup page |
 | `setup_page/setup_page_test.js` | The setup page in a browser, needs Node.js with Playwright |
 

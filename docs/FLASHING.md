@@ -1,36 +1,52 @@
 # Flash the ready-made firmware
 
-You do not need ESP-IDF for this, only a PC, a USB-C cable and the file `StackChan-M5-Tara-<version>.zip` from the
-[releases](https://github.com/LE-tarantino/StackChan-M5-Tara/releases). It is made for the StackChan K151 (CoreS3) only.
+You do not need ESP-IDF for this, only a PC, a USB-C cable and a file from the
+[releases](https://github.com/LE-tarantino/StackChan-M5-Tara/releases). The firmware is made for the StackChan K151 (CoreS3)
+only.
+
+## Which way?
+
+| | Update | New installation |
+|---|---|---|
+| File | `StackChan-M5-Tara-<version>.zip` with five files | `StackChan-M5-Tara-<version>-new-installation.bin` |
+| Wi-Fi, keys and settings | Kept | Erased |
+| Zero positions of the servos | Kept | Erased, you calibrate them at the first start |
+| "Erase all" | Must stay **off** | Allowed |
+| Right for | A newer version, and coming from the factory firmware | Starting from scratch, or when the memory was already erased |
+
+If you are not sure, take the update.
 
 > [!WARNING]
-> Never erase the whole flash, neither with "Erase Flash" or "Erase all" in the browser nor with `erase-flash`. That deletes
-> the zero positions of the servos, your Wi-Fi and all settings. There is deliberately no single image file for address 0x0,
-> because it would do the same.
+> The single file for a new installation **always** erases your settings and the zero positions, even with "Erase all"
+> switched off. It exists since version 1.22.0. Never erase the flash with an older version: it would move the head with
+> zero positions that may not fit your device.
 
 ## Before you start
 
-1. Unpack the zip file.
+1. Unpack the zip file for an update.
 2. Connect the StackChan with USB-C **at its base** and unplug other ESP32 boards.
 3. Close other programs that use the port, such as a serial monitor.
 
-The five files belong to these addresses:
+These addresses belong to the files:
 
-| Address | File |
-|---|---|
-| `0x0` | `bootloader.bin` |
-| `0x8000` | `partition-table.bin` |
-| `0xd000` | `ota_data_initial.bin` |
-| `0x20000` | `stackchan-m5-tara.bin` |
-| `0xa00000` | `resources.bin` |
+| Way | Address | File |
+|---|---|---|
+| Update | `0x0` | `bootloader.bin` |
+| Update | `0x8000` | `partition-table.bin` |
+| Update | `0xd000` | `ota_data_initial.bin` |
+| Update | `0x20000` | `stackchan-m5-tara.bin` |
+| Update | `0xa00000` | `resources.bin` |
+| New installation | `0x0` | `StackChan-M5-Tara-<version>-new-installation.bin` |
 
 ## In the browser
 
 1. Open [esptool-js](https://espressif.github.io/esptool-js/) by Espressif in Chrome or Edge on a PC.
 2. In the part "Program", click **Connect** and choose the port of the StackChan ("USB JTAG/serial debug unit").
-3. Use **Add File** until there are five rows. Enter the address and choose the file for each row, as in the table.
-4. Leave the flash mode, frequency and size at "keep" and **"Erase all" switched off**. Do not click "Erase Flash".
-5. Click **Program** and wait until all five files are written.
+3. **Update:** use **Add File** until there are five rows. Enter the address and choose the file for each row, as in the table.
+   **New installation:** one row is enough, with the address `0x0`.
+4. Leave the flash mode, frequency and size at "keep". **Update:** leave **"Erase all" switched off** and do not click
+   "Erase Flash". **New installation:** you may switch "Erase all" on.
+5. Click **Program** and wait until everything is written. The single file takes longer, because it has about 12 MB.
 6. Press the reset button of the StackChan briefly.
 
 ## With esptool
@@ -39,12 +55,24 @@ Install Python and then esptool 5 or newer:
 
     python -m pip install --upgrade esptool
 
-Open a terminal in the unpacked folder and replace `PORT`, for example with `COM5`, `/dev/ttyACM0` or
-`/dev/cu.usbmodem101`. This is one line:
+Open a terminal in the folder with the files and replace `PORT`, for example with `COM5`, `/dev/ttyACM0` or
+`/dev/cu.usbmodem101`. Each command is one line.
+
+**Update:**
 
     python -m esptool --chip esp32s3 --port PORT --baud 460800 write-flash 0x0 bootloader.bin 0x8000 partition-table.bin 0xd000 ota_data_initial.bin 0x20000 stackchan-m5-tara.bin 0xa00000 resources.bin
 
+**New installation:** replace `<version>`, too.
+
+    python -m esptool --chip esp32s3 --port PORT --baud 460800 write-flash --erase-all 0x0 StackChan-M5-Tara-<version>-new-installation.bin
+
 The StackChan restarts by itself afterwards. If not, press reset briefly.
+
+## After a new installation
+
+The head stays still until you have calibrated the servos. Choose the language, slowly turn the head by hand until it looks
+straight ahead and the display is upright, and tap "Head is straight". The
+[user guide](USER_GUIDE.md#2-language-and-motors) shows the steps.
 
 ## If it does not work
 
@@ -55,6 +83,5 @@ The StackChan restarts by itself afterwards. If not, press reset briefly.
 
 ## Afterwards
 
-Go on with the [first start](https://github.com/LE-tarantino/StackChan-M5-Tara#first-start). An update works the same way,
-your settings are kept. To return to the factory firmware, see
-[Back to the factory firmware](https://github.com/LE-tarantino/StackChan-M5-Tara#back-to-the-factory-firmware).
+Go on with the [first start](https://github.com/LE-tarantino/StackChan-M5-Tara#first-start). To return to the factory
+firmware, see [Back to the factory firmware](https://github.com/LE-tarantino/StackChan-M5-Tara#back-to-the-factory-firmware).

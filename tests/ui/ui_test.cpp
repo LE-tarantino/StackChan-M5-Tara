@@ -179,6 +179,29 @@ void headMove(int y, int p)
     hy = y;
     hp = p;
 }
+bool calibrated = true, headLoose = false, servosAnswer = true;
+int rawYaw = 468, rawPitch = 612, zeroYaw = 0, zeroPitch = 0;
+bool headCalibrated()
+{
+    return calibrated;
+}
+void headFree(bool on)
+{
+    headLoose = on;
+}
+bool headRead(int& y, int& p)
+{
+    y = rawYaw;
+    p = rawPitch;
+    return servosAnswer;
+}
+bool headStoreZero(int y, int p)
+{
+    zeroYaw    = y;
+    zeroPitch  = p;
+    calibrated = true;
+    return true;
+}
 std::string timezoneRule()
 {
     return "CET-1CEST,M3.5.0,M10.5.0/3";
@@ -1488,8 +1511,72 @@ int main(int argc, char** argv)
         tap(100, 109);
         tap(240, 190);
         check(logged("restart"), "reboot after the question");
+        {  // Calibrating the servos
+            sys::calibrated = false;
+            v.open(Page::System);
+            run(300);
+            shot("settings_system_servos");
+            v.open(Page::Position);
+            run(300);
+            check(sys::headLoose, "without zero positions the base position leads to the calibration, motors off");
+            sys::servosAnswer = false;
+            run(500);
+            shot("servos_silent");
+            tap(160, 204);
+            check(!sys::calibrated, "no answer, nothing is stored");
+            sys::servosAnswer = true;
+            sys::rawPitch     = 700;
+            run(500);
+            tap(160, 204);
+            shot("servos_far");
+            check(!sys::calibrated, "far from the usual position: ask first");
+            tap(80, 190);
+            check(!sys::calibrated && sys::headLoose, "no: nothing is stored");
+            tap(160, 204);
+            tap(240, 190);
+            check(sys::calibrated && sys::zeroYaw == 468 && sys::zeroPitch == 700, "yes: stored");
+            check(!sys::headLoose && sys::hy == HEAD_RESET_YAW && sys::hp == HEAD_RESET_PITCH, "the head moves to the front");
+            tap(80, 204);
+            check(sys::headLoose, "again");
+            sys::rawPitch = 612;
+            run(400);
+            tap(160, 204);
+            check(sys::zeroPitch == 612 && !sys::headLoose, "usual position: stored without a question");
+            tap(240, 204);
+            run(300);
+            shot("settings_system_servos2");
+            v.open(Page::Servos);
+            run(300);
+            check(sys::headLoose, "open");
+            v.open(Page::System);
+            run(300);
+            check(!sys::headLoose, "motors work again after leaving");
+        }
+        {
+            int chosen = -1;
+            LanguageView languages(lv_screen_active(), [&](int i) { chosen = i; });
+            shot("first_language");
+            tap(236, 139);
+            check(chosen == 3, "language of a new device");
+        }
         for (int lang = 0; lang < LANGUAGE_COUNT; lang++) {
             setLanguage(lang);
+            {
+                bool later = false;
+                CalibrateView first(lv_screen_active(), CalibrateView::Mode::First, [&](bool ok) { later = !ok; });
+                step = [&]() { first.update(); };
+                run(400);
+                shot(("first_servos" + std::to_string(lang)).c_str());
+                tap(60, 204);
+                check(later, "later");
+                sys::rawPitch = 700;
+                tap(220, 204);
+                shot(("first_servos_far" + std::to_string(lang)).c_str());
+                tap(240, 190);
+                shot(("first_servos_check" + std::to_string(lang)).c_str());
+                sys::rawPitch = 612;
+                step          = [&]() { v.update(); };
+            }
             for (auto [p, n] : {std::pair{Page::Main, "main"},
                                 {Page::Apps, "apps"},
                                 {Page::Connections, "connections"}, {Page::Sensors, "sensors"}, {Page::Bluetooth, "bluetooth"}, {Page::Proximity, "proximity"},

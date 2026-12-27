@@ -4,6 +4,7 @@
 // Colors of the LEDs, battery warning and protection of the servos
 #include "leds_logic.h"
 #include "servo_guard.h"
+#include "servo_zero.h"
 #include <cstdio>
 static int bad;
 static void ck(const char* n, bool o)
@@ -123,6 +124,15 @@ int main()
     s          = {};
     s.playedAt = 0xFFFFFF00u;
     ck("counter overflow", p(20) == LED_BLUE);
+    {
+        using namespace servo_zero;
+        ck("zero positions of the factory", known(471, 633, NONE));
+        ck("nothing stored", !known(-1, -1, NONE) && !known(-1, 633, NONE) && !known(471, -1, DONE) && !known(471, 1001, DONE));
+        ck("typical values written after erasing the flash", !known(YAW, PITCH, NONE));
+        ck("typical values from a calibration", known(YAW, PITCH, DONE));
+        ck("interrupted calibration", !known(471, 633, HALF));
+        ck("usual position", usual(471, 633) && usual(YAW - 48, PITCH + 48) && !usual(YAW, PITCH + 49) && !usual(YAW - 49, PITCH));
+    }
     using V  = ServoGuard::Verdict;
     auto run = [](int conf, auto f, int n) {
         ServoGuard g(conf);

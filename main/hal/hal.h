@@ -105,6 +105,12 @@ public:
     /* ---------------------------------- Power --------------------------------- */
     void setServoPowerEnabled(bool enabled);
 
+    /* ---------------------------------- Servos --------------------------------- */
+    bool servoCalibrated();                       // without zero positions the head does not move
+    void setHeadFree(bool on);                    // motors off, all movements are ignored
+    bool readServos(int& yaw, int& pitch);        // raw values, false = a motor does not answer
+    bool storeServoZero(int yaw, int pitch);      // raw values, applies at once
+
     /* ----------------------------------- IMU ---------------------------------- */
     uitk::Signal<ImuMotionEvent> onImuMotionEvent;
 

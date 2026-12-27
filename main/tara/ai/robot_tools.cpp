@@ -48,6 +48,7 @@ static constexpr int UNCHANGED = -9999;
 static std::string turnHead(JsonObjectConst p)
 {
     const int yaw = p["yaw"], pitch = p["pitch"], speed = p["speed"];
+    if (!sys::headCalibrated()) return "Your head cannot move yet. The user has to calibrate the servos first: Settings, System, Servos.";
     LvglLockGuard lock;
     auto& motion = GetStackChan().motion();
     if (yaw != UNCHANGED) motion.yawServo().moveWithSpeed(yaw * 10, speed);

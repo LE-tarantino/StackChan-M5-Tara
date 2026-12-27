@@ -5,6 +5,7 @@
  */
 #include "hal.h"
 #include "servo_guard.h"
+#include "servo_zero.h"
 #include "drivers/FTServo_Arduino/src/SCSCL.h"
 #include <device/leds.h>
 #include <stackchan/stackchan.h>
@@ -17,6 +18,10 @@ using namespace smooth_ui_toolkit;
 using namespace stackchan::motion;
 
 static SCSCL _scs_bus;
+
+// The head does not move while its zero positions are unknown or somebody is turning it by hand
+static bool _zero_known = false;
+static bool _head_free  = false;
 
 struct ServoConfig_t {
     int id             = -1;
@@ -44,31 +49,36 @@ public:
         Servo::init();
     }
 
+    // Without a trustworthy value nothing is stored, the head stays still until the calibration
     void get_zero_pos_from_nvs()
     {
-        _zero_pos     = _config.defaultZeroPos;
-        bool is_valid = false;
+        const int stored_pos = stored::number(_config.settingNs.c_str(), _config.settingZeroPositionKey.c_str(), -1);
+        _zero_pos            = servo_zero::valid(stored_pos) ? stored_pos : _config.defaultZeroPos;
+        mclog::tagInfo(_tag, "id: {} zero pos: {} ({})", _config.id, _zero_pos, stored_pos);
+    }
 
-        {
-            int nvs_zero_pos = stored::number(_config.settingNs.c_str(), _config.settingZeroPositionKey.c_str(), -1);
+    int read_raw_pos()
+    {
+        const int raw_pos = _scs_bus.ReadPos(_config.id);
+        return is_raw_pos_valid(raw_pos) ? raw_pos : -1;
+    }
 
-            // Limit check
-            if (nvs_zero_pos >= _config.rawPosLimit.x && nvs_zero_pos <= _config.rawPosLimit.y) {
-                _zero_pos = nvs_zero_pos;
-                is_valid  = true;
-                mclog::tagInfo(_tag, "id: {} get zero pos: {} from settings", _config.id, _zero_pos);
-            } else {
-                is_valid = false;
-                mclog::tagWarn(_tag, "id: {} get invalid zero pos: {} from settings", _config.id, nvs_zero_pos);
-            }
+    bool store_zero_pos(int raw_pos)
+    {
+        stored::setNumber(_config.settingNs.c_str(), _config.settingZeroPositionKey.c_str(), raw_pos);
+        if (stored::number(_config.settingNs.c_str(), _config.settingZeroPositionKey.c_str(), -1) != raw_pos) {
+            return false;
         }
+        _zero_pos = raw_pos;
+        reset_runtime_limits();
+        mclog::tagInfo(_tag, "id: {} new zero pos: {}", _config.id, _zero_pos);
+        return true;
+    }
 
-        if (!is_valid) {
-            _zero_pos = _config.defaultZeroPos;
-            mclog::tagInfo(_tag, "id: {} override zero pos to default: {}", _config.id, _zero_pos);
-
-            stored::setNumber(_config.settingNs.c_str(), _config.settingZeroPositionKey.c_str(), _zero_pos);
-        }
+    // Motor off, so that the head can be turned by hand
+    void let_go()
+    {
+        release();
     }
 
     void update() override
@@ -79,7 +89,7 @@ public:
 
     void set_angle_impl(int angle) override
     {
-        if (_guard.hot()) {
+        if (_guard.hot() || !_zero_known || _head_free) {
             return;
         }
 
@@ -246,6 +256,45 @@ private:
     }
 };
 
+static ScsServo* _yaw   = nullptr;
+static ScsServo* _pitch = nullptr;
+
+static constexpr const char* NS   = "servo";
+static constexpr const char* MARK = "zero_set";
+
+bool Hal::servoCalibrated()
+{
+    return _zero_known;
+}
+
+void Hal::setHeadFree(bool on)
+{
+    if (on && !_head_free) {
+        _yaw->let_go();
+        _pitch->let_go();
+    }
+    _head_free = on;
+}
+
+bool Hal::readServos(int& yaw, int& pitch)
+{
+    yaw   = _yaw->read_raw_pos();
+    pitch = _pitch->read_raw_pos();
+    return yaw >= 0 && pitch >= 0;
+}
+
+bool Hal::storeServoZero(int yaw, int pitch)
+{
+    if (!servo_zero::valid(yaw) || !servo_zero::valid(pitch)) return false;
+    // Half a calibration must not count after a power failure
+    stored::setNumber(NS, MARK, servo_zero::HALF);
+    if (stored::number(NS, MARK, servo_zero::NONE) != servo_zero::HALF) return false;
+    if (!_yaw->store_zero_pos(yaw) || !_pitch->store_zero_pos(pitch)) return false;
+    stored::setNumber(NS, MARK, servo_zero::DONE);
+    _zero_known = true;
+    return true;
+}
+
 void Hal::servo_init()
 {
     mclog::tagInfo("HAL-Servo", "init");
@@ -254,24 +303,30 @@ void Hal::servo_init()
 
     ServoConfig_t yaw_servo_config;
     yaw_servo_config.id                     = 1;
-    yaw_servo_config.defaultZeroPos         = 460;
+    yaw_servo_config.defaultZeroPos         = servo_zero::YAW;
     yaw_servo_config.angleLimit             = Vector2i(-1280, 1280);
     yaw_servo_config.rawPosLimit            = Vector2i(0, 1000);
-    yaw_servo_config.settingNs              = "servo";
+    yaw_servo_config.settingNs              = NS;
     yaw_servo_config.settingZeroPositionKey = "zero_pos_1";
     // Turning sideways carries the whole head, a short peak at the start is normal
     yaw_servo_config.stallConfirmSamples    = 4;
 
     ServoConfig_t pitch_servo_config;
     pitch_servo_config.id                     = 2;
-    pitch_servo_config.defaultZeroPos         = 620;
+    pitch_servo_config.defaultZeroPos         = servo_zero::PITCH;
     pitch_servo_config.angleLimit             = Vector2i(50, 850);  // M5Stack: 5 to 85 degrees
     pitch_servo_config.rawPosLimit            = Vector2i(0, 1000);
-    pitch_servo_config.settingNs              = "servo";
+    pitch_servo_config.settingNs              = NS;
     pitch_servo_config.settingZeroPositionKey = "zero_pos_2";
 
     auto yaw_servo   = std::make_unique<ScsServo>(yaw_servo_config);
     auto pitch_servo = std::make_unique<ScsServo>(pitch_servo_config);
+    _yaw             = yaw_servo.get();
+    _pitch           = pitch_servo.get();
+    _zero_known      = servo_zero::known(stored::number(NS, yaw_servo_config.settingZeroPositionKey.c_str(), -1),
+                                         stored::number(NS, pitch_servo_config.settingZeroPositionKey.c_str(), -1),
+                                         stored::number(NS, MARK, servo_zero::NONE));
+    if (!_zero_known) mclog::tagWarn("HAL-Servo", "not calibrated, the head stays still");
     auto motion      = std::make_unique<Motion>(std::move(yaw_servo), std::move(pitch_servo));
     motion->init();
 
