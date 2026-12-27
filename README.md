@@ -290,7 +290,7 @@ filament page only displays.
 
 "Design the Home Assistant pages" on the setup page works like the one for the printer: drag devices into the six fields,
 insert, remove and rearrange pages, up to 12, and give them a heading of your own. Tap a filled field to choose an icon for
-its tile. Both designers have a search for the list, and "Remove all" empties the selection of devices.
+its tile or to give it a caption of your own. Both designers have a search for the list, and "Remove all" empties the selection of devices.
 
 ### Messages
 

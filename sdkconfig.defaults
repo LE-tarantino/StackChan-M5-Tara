@@ -46,6 +46,9 @@ CONFIG_MBEDTLS_DYNAMIC_BUFFER=y
 CONFIG_MBEDTLS_DYNAMIC_FREE_CONFIG_DATA=y
 CONFIG_MBEDTLS_SSL_KEEP_PEER_CERTIFICATE=n
 CONFIG_MBEDTLS_SSL_RENEGOTIATION=n
+# OpenAI sends a chain that ends in a cross-signed certificate, whose issuer is no longer in the list of ESP-IDF.
+# Without this no connection to OpenAI is possible. ESP-IDF 6.1.0 leaves it off, 6.1.1 turns it on.
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_CROSS_SIGNED_VERIFY=y
 # Reconnecting to OpenAI without checking the certificate chain again
 CONFIG_ESP_TLS_CLIENT_SESSION_TICKETS=y
 CONFIG_LIBC_NEWLIB=y

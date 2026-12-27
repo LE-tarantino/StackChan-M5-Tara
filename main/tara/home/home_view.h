@@ -13,7 +13,7 @@ public:
     HomeView(lv_obj_t* parent, std::function<void()> onSettings);
     ~HomeView();
     void update();
-    void openDimmer(size_t index);
+    void openDimmer(size_t index, const std::string& title);
 
 private:
     struct Room {
@@ -34,6 +34,7 @@ private:
     struct Tile {
         lv_obj_t *box, *name, *detail;
         size_t index;               // in entities_
+        std::string caption;        // empty = the name from Home Assistant
         lv_obj_t* icon = nullptr;   // only if one was chosen
         int width      = 142;       // of the texts
     };
@@ -63,7 +64,7 @@ private:
     void buildRooms();
     void buildDevices();
     std::string roomState(const Room& room) const;
-    void paint(const HomeEntity& e, lv_obj_t* box, lv_obj_t* name, lv_obj_t* detail);
+    void paint(const HomeEntity& e, const std::string& title, lv_obj_t* box, lv_obj_t* name, lv_obj_t* detail);
     void refresh();
     void sendDim();
 };

@@ -109,7 +109,7 @@ void HomeView::buildTiles(lv_obj_t* parent, const HomePage& page)
         onEvent(b, LV_EVENT_SHORT_CLICKED, [this, index]() { tap(entities_[index]); });
         lv_obj_set_flex_flow(b, LV_FLEX_FLOW_COLUMN);
         lv_obj_set_flex_align(b, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-        Tile tile{b, label(b, &e_f16, TEXT, ""), label(b, &e_f12, SOFT, ""), index};
+        Tile tile{b, label(b, &e_f16, TEXT, ""), label(b, &e_f12, SOFT, ""), index, page.caption[k]};
         if (page.icon[k]) {
             // On the left, the texts get the rest
             tile.icon  = icon(b, &e_choice_small[page.icon[k] - 1], ACCENT);
@@ -125,8 +125,8 @@ void HomeView::buildTiles(lv_obj_t* parent, const HomePage& page)
             lv_obj_set_style_text_align(text, LV_TEXT_ALIGN_CENTER, 0);
         }
         lv_obj_set_height(tile.detail, lv_font_get_line_height(&e_f12));
-        onEvent(b, LV_EVENT_LONG_PRESSED, [this, index]() {
-            if (entities_[index].dimmable) openDimmer(index);
+        onEvent(b, LV_EVENT_LONG_PRESSED, [this, index, caption = tile.caption]() {
+            if (entities_[index].dimmable) openDimmer(index, caption.empty() ? entities_[index].name : caption);
         });
         tiles_.push_back(tile);
     }
@@ -197,7 +197,7 @@ void HomeView::buildDevices()
         lv_obj_t* b        = addRow(i * MENU_STEP, false);
         onEvent(b, LV_EVENT_SHORT_CLICKED, [this, index]() { tap(entities_[index]); });
         onEvent(b, LV_EVENT_LONG_PRESSED, [this, index]() {
-            if (entities_[index].dimmable) openDimmer(index);
+            if (entities_[index].dimmable) openDimmer(index, entities_[index].name);
         });
     }
 }
@@ -238,10 +238,15 @@ std::string HomeView::roomState(const Room& room) const
     return homeAction(first) == HomeAction::Run ? first.name : stateText(first);
 }
 
-void HomeView::paint(const HomeEntity& e, lv_obj_t* box, lv_obj_t* name, lv_obj_t* detail)
+static const std::string& nameOf(const HomeEntity& e)
+{
+    return e.name.empty() ? e.entity : e.name;
+}
+
+void HomeView::paint(const HomeEntity& e, const std::string& title, lv_obj_t* box, lv_obj_t* name, lv_obj_t* detail)
 {
     const bool sensor = homeAction(e) == HomeAction::None, on = !sensor && homeIsOn(e);
-    setText(name, (e.name.empty() ? e.entity : e.name).c_str());
+    setText(name, title.c_str());
     setText(detail, e.entity == confirm_ ? tr(T::tapAgain) : stateText(e).c_str());
     setBgColor(box, on ? PRIMARY : sensor ? CARD : BUTTON2);
     setTextColor(name, on ? WHITE : TEXT);
@@ -253,7 +258,7 @@ void HomeView::refresh()
     for (const Tile& tile : tiles_) {
         const HomeEntity& e = entities_[tile.index];
         // A long name takes two smaller lines
-        const std::string& name = e.name.empty() ? e.entity : e.name;
+        const std::string& name = tile.caption.empty() ? nameOf(e) : tile.caption;
         if (name != lv_label_get_text(tile.name)) {
             auto fits = [&](const lv_font_t* font) {
                 lv_point_t size;
@@ -265,7 +270,7 @@ void HomeView::refresh()
             lv_obj_set_style_text_font(tile.name, font, 0);
             lv_obj_set_height(tile.name, lv_font_get_line_height(font) * (second ? 2 : 1));
         }
-        paint(e, tile.box, tile.name, tile.detail);
+        paint(e, name, tile.box, tile.name, tile.detail);
         if (tile.icon) {
             const bool on = homeAction(e) != HomeAction::None && homeIsOn(e);
             lv_obj_set_style_image_recolor(tile.icon, lv_color_hex(on ? WHITE : ACCENT), 0);
@@ -284,19 +289,20 @@ void HomeView::refresh()
             setTextColor(rows_[i].detail, on ? WHITE : SOFT);
             setTextColor(rows_[i].next, on ? WHITE : ACCENT);
         } else {
-            paint(entities_[rooms_[room_].first + i], rows_[i].box, rows_[i].name, rows_[i].detail);
+            const HomeEntity& e = entities_[rooms_[room_].first + i];
+            paint(e, nameOf(e), rows_[i].box, rows_[i].name, rows_[i].detail);
         }
     }
 }
 
-void HomeView::openDimmer(size_t index)
+void HomeView::openDimmer(size_t index, const std::string& title)
 {
     dimEntity_  = entities_[index].entity;
     dimPercent_ = entities_[index].brightness > 0 ? entities_[index].brightness : 1;
     dimPending_ = false;
     dimmer_     = box(root_, 0, 0, W, H, BG);
     lv_obj_add_flag(dimmer_, LV_OBJ_FLAG_CLICKABLE);
-    header(dimmer_, entities_[index].name.c_str(), [this]() {
+    header(dimmer_, title.c_str(), [this]() {
         if (dimPending_) sendDim();
         lv_obj_delete_async(dimmer_);
         dimmer_ = nullptr;

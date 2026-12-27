@@ -34,11 +34,11 @@ public:
         uint32_t count = 0;
         if (!handle_ || esp_ae_rate_cvt_get_max_out_sample_num(handle_, frames, &count) != ESP_AE_ERR_OK) return;
         const size_t before = out.size();
-        out.resize(before + count * channels_);
+        out.resize(before + static_cast<size_t>(count) * channels_);
         if (esp_ae_rate_cvt_process(handle_, const_cast<int16_t*>(in), frames, out.data() + before, &count) != ESP_AE_ERR_OK) {
             count = 0;
         }
-        out.resize(before + count * channels_);
+        out.resize(before + static_cast<size_t>(count) * channels_);
     }
 
     void reset()

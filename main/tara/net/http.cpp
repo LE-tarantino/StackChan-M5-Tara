@@ -8,6 +8,10 @@
 #include <esp_http_client.h>
 #include <esp_log.h>
 
+#ifndef CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_CROSS_SIGNED_VERIFY
+#error "OpenAI cannot be reached without CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_CROSS_SIGNED_VERIFY. Turn it on in menuconfig, or delete sdkconfig and build again."
+#endif
+
 static const char* TAG = "tara-http";
 
 void HttpClient::close()

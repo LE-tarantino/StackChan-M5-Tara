@@ -246,7 +246,16 @@ async function run(browser, language) {
   check("an icon for a tile", (await tileIcons())[4] == 12 && await tile(4).locator("svg").count() == 1
     && await page.locator("#ha_edit [aria-pressed=true]").count() == 1);
   if (process.env.SHOTS) await page.locator("#home_box").screenshot({ path: path.join(process.env.SHOTS, `home_icons_${language}.png`) });
+  const captions = () => page.evaluate(() => [...ha.pages[ha.open].captions]);
+  const original = await page.getAttribute("#ha_caption", "placeholder");
+  await page.fill("#ha_caption", 'Desk "left"');
+  check("a caption of its own", original && (await tile(4).textContent()).startsWith('Desk "left"') && !(await tile(4).textContent()).includes(original));
+  if (process.env.SHOTS) await page.locator("#home_box").screenshot({ path: path.join(process.env.SHOTS, `home_caption_${language}.png`) });
   await drag(tile(4), tile(5));
+  check("the caption moves with its device", (await captions())[5] == 'Desk "left"' && !(await captions())[4]);
+  check("it is sent with its device", await page.evaluate(() => { const v = homeChoice()[ha.open][6]; return Array.isArray(v) && v[0] % 100 > 0 && v[1] == 'Desk "left"' }));
+  await page.fill("#ha_caption", " ");
+  check("an empty caption brings back the name", (await tile(5).textContent()).startsWith(await page.getAttribute("#ha_caption", "placeholder")));
   check("the icon moves with its device", (await tileIcons())[5] == 12 && !(await tileIcons())[4]);
   check("it is sent with the number of the device", await page.evaluate(() => homeChoice()[ha.open][6] == 1200 + sorted().findIndex(d => d.id == ha.pages[ha.open].fields[5]) + 1));
   await drag(tile(4), tile(5));

@@ -1,6 +1,6 @@
 # StackChan M5 Tara: User guide
 
-Firmware 1.22.2 · 2026-12-27
+Firmware 1.23.0 · 2026-12-27
 
 **Contents:** [At a glance](#at-a-glance) · [First-time setup](#first-time-setup) · [Everyday operation](#everyday-operation) · [AI assistant](#ai-assistant) ·
 [3D printer](#3d-printer) · [Home Assistant](#home-assistant) · [Messages](#messages) · [Settings](#settings) ·
@@ -590,6 +590,9 @@ Open the setup page on your phone or PC, choose the Home Assistant tab and tap *
   Drag a field out of the picture to empty it.
 - **Choose an icon:** tap a field that has a device and pick one of 68 icons. It appears on the left of the tile, in
   white while the device is on. Without an icon the tile stays as it was.
+- **Change the caption:** tap a field that has a device and enter a text of your own, up to 30 characters. It replaces
+  the name on this tile only. Lists and the AI assistant keep the name from Home Assistant. Empty the field to get the
+  name back.
 - **Arrange the pages:** insert pages, remove them and drag them to another place, up to 12.
 - **Heading:** give each page a heading of its own.
 - **All rooms:** this page always shows all rooms with their devices, so it has no fields.
@@ -1038,7 +1041,7 @@ Your own pages are stored encrypted, up to 1400 characters and only if they diff
 - **Devices:** only the identifiers of the chosen devices are stored. At most 72 fit, because the settings share 16 KB
   with Wi-Fi and the motors, and a change needs room for the old and the new version. If saving fails, the old values
   stay.
-- **Your own pages:** numbers of devices and icons and your headings, up to 700 characters. The format is in
+- **Your own pages:** numbers of devices and icons, your headings and captions, up to 1400 characters. The format is in
   `main/tara/home/home_pages.h`.
 - **Icons:** the list is in `main/tara/tools/choice_icons.json`, and `gen_icons.py` creates the pictures from it. Add
   new icons only at the end, because the position is what is stored.

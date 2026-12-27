@@ -5,6 +5,18 @@
 #include "ui/choice_icons.h"
 #include <algorithm>
 
+// A place is a number or [number, "caption"]
+static JsonVariantConst numberOf(JsonVariantConst place)
+{
+    return place.is<JsonArrayConst>() ? place[0] : place;
+}
+
+// Titles and captions
+static bool validText(const std::string& text)
+{
+    return text.size() <= MAX_HOME_TITLE && std::none_of(text.begin(), text.end(), [](unsigned char c) { return c < ' '; });
+}
+
 static void nameAfterRoom(HomePage& page, const std::vector<HomeEntity>& entities)
 {
     const std::string* room = nullptr;
@@ -74,11 +86,12 @@ std::vector<HomePage> homePages(const std::string& choice, const std::vector<Hom
         HomePage page{.list = !item.is<JsonArrayConst>()};
         bool any = false;
         for (int k = 0; k < HOME_TILES && !page.list; k++) {
-            const int stored = item[k + 1] | 0, number = stored % HOME_ICON;
+            const int stored = numberOf(item[k + 1]) | 0, number = stored % HOME_ICON;
             page.icon[k] = std::min(stored / HOME_ICON, CHOICE_ICONS);
             for (size_t i = 0; number && i < entities.size(); i++) {
                 if (entities[i].number == number) page.tile[k] = i;
             }
+            page.caption[k] = item[k + 1][1] | "";
             any |= page.tile[k] >= 0;
         }
         const bool twice = page.list && std::any_of(pages.begin(), pages.end(), [](const HomePage& p) { return p.list; });
@@ -107,21 +120,33 @@ bool renumberHomePages(JsonVariantConst in, const std::vector<int>& number, std:
         }
         if (!item.is<JsonArrayConst>() || !item[0].is<const char*>() || item.size() > HOME_TILES + 1) return false;
         const std::string title = item[0].as<const char*>();
-        if (title.size() > MAX_HOME_TITLE ||
-            std::any_of(title.begin(), title.end(), [](unsigned char c) { return c < ' '; })) {
-            return false;
-        }
-        std::vector<int> tiles;
+        if (!validText(title)) return false;
+        struct Place {
+            int stored;
+            std::string caption;
+        };
+        std::vector<Place> tiles;
         for (size_t i = 1; i < item.size(); i++) {
-            const int stored = item[i] | -1, n = stored % HOME_ICON, icon = stored / HOME_ICON;
-            if (stored < 0 || n > static_cast<int>(number.size()) || icon > CHOICE_ICONS) return false;
+            const JsonVariantConst place = item[i];
+            if (place.is<JsonArrayConst>() && (place.size() != 2 || !place[1].is<const char*>())) return false;
+            const std::string caption = place[1] | "";
+            const int stored = numberOf(place) | -1, n = stored % HOME_ICON, icon = stored / HOME_ICON;
+            if (stored < 0 || n > static_cast<int>(number.size()) || icon > CHOICE_ICONS || !validText(caption)) return false;
             const int now = n ? number[n - 1] : 0;
-            tiles.push_back(now ? now + icon * HOME_ICON : 0);
+            tiles.push_back(now ? Place{now + icon * HOME_ICON, caption} : Place{0, ""});
         }
-        while (!tiles.empty() && !tiles.back()) tiles.pop_back();
+        while (!tiles.empty() && !tiles.back().stored) tiles.pop_back();
         JsonArray page = pages.add<JsonArray>();
         page.add(title);
-        for (int n : tiles) page.add(n);
+        for (const Place& tile : tiles) {
+            if (tile.caption.empty()) {
+                page.add(tile.stored);
+            } else {
+                JsonArray place = page.add<JsonArray>();
+                place.add(tile.stored);
+                place.add(tile.caption);
+            }
+        }
     }
     serializeJson(doc, out);
     return out.size() <= MAX_HOME_CHOICE;

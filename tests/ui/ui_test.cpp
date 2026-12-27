@@ -1060,6 +1060,19 @@ int main(int argc, char** argv)
         run(500);
         shot("ha_icons");
 
+        // Captions of the user, short, long and on a page without an icon
+        auto captioned = [&](const char* id, int icon, const char* text) {
+            return ",[" + std::to_string(ent(id).number + icon * HOME_ICON) + ",\"" + text + "\"]";
+        };
+        cfg.haPages = "[[\"Namen\"" + captioned("light.r0", 1, "Leselampe") + captioned("light.r1", 0, "Lampe über dem Schreibtisch") +
+                      with("light.r2", 3) + captioned("cover.tor", 26, "Einfahrt") + "]]";
+        entGen++;
+        pages = homePages(cfg.haPages, ents);
+        check(pages[0].caption[0] == "Leselampe" && pages[0].icon[0] == 1 && pages[0].caption[2].empty() && pages[0].tile[3] >= 0,
+              "captions of the tiles");
+        run(500);
+        shot("ha_captions");
+
         auto numbers = [](const char* in, const std::vector<int>& map, bool ok, const char* out) {
             JsonDocument doc;
             deserializeJson(doc, in);
@@ -1069,6 +1082,11 @@ int main(int argc, char** argv)
         check(numbers(R"([["A",1,2,3,0],0,["",3]])", {5, 0, 7}, true, R"([["A",5,0,7],0,["",7]])"), "devices get new numbers");
         check(numbers(R"([["A",1201,502,6803]])", {5, 0, 7}, true, R"([["A",1205,0,6807]])") && numbers(R"([["A",6901]])", {1}, false, ""),
               "the icon stays with its device");
+        check(numbers(R"([["A",[1,"x \"y\""],[102,"gone"],[203,"z"],[1,""]]])", {5, 0, 7}, true, R"([["A",[5,"x \"y\""],0,[207,"z"],5]])"),
+              "the caption stays with its device");
+        check(numbers(R"([["A",[1]]])", {1}, false, "") && numbers(R"([["A",[1,2]]])", {1}, false, "") &&
+                  numbers(R"([["A",[1,"a\nb"]]])", {1}, false, "") && numbers(R"([["A",[9,"a"]]])", {1}, false, ""),
+              "invalid captions are refused");
         check(numbers("[]", {}, true, "") && numbers("null", {}, true, "") && numbers("{}", {}, false, "") &&
                   numbers(R"([["A",2]])", {1}, false, "") && numbers(R"([["A",-1]])", {1}, false, "") &&
                   numbers(R"([[1,1]])", {1}, false, "") && numbers(R"([["A",0,0,0,0,0,0,1]])", {1}, false, "") &&

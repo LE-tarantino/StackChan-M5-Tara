@@ -47,7 +47,7 @@ static bool scaleTo(const uint8_t *px, unsigned stride, Rect src, uint8_t *dst, 
   const bool enlarge = (unsigned)dw > src.w || (unsigned)dh > src.h;
   uint32_t faint = 0, solid = 0;
 
-  memset(dst, 0, W * H * 4);
+  memset(dst, 0, (size_t)W * H * 4);
   for (int y = 0; y < dh; y++) {
     for (int x = 0; x < dw; x++) {
       uint32_t r = 0, g = 0, b = 0, a = 0, n = 0;
@@ -117,7 +117,7 @@ static bool decode(const uint8_t *png, size_t len, uint16_t *out, int W, int H, 
   if (err || !w || !h || w > 1024 || h > 1024) return false;
 
   uint8_t *px = nullptr;
-  uint8_t *img = (uint8_t *)lodepng_malloc(W * H * 4);
+  uint8_t *img = (uint8_t *)lodepng_malloc((size_t)W * H * 4);
   if (!img || lodepng_decode32(&px, &w, &h, png, len)) {
     lodepng_free(px);
     lodepng_free(img);
