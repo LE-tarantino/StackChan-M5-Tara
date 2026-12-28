@@ -123,7 +123,7 @@ static std::string homeDevices()
         "{% endfor %}{{ n.l | to_json }}";
     const Config c = configGet();
     JsonDocument doc;
-    const HomeReply reply = homeRender(c, templateRequest(1, DEVICES, &c.haDevices), doc, TIMEOUT_MS);
+    const HomeReply reply = homeRender(c, templateRequest(1, DEVICES, &c.haDevices.list()), doc, TIMEOUT_MS);
     if (reply != HomeReply::Ok) return homeError(reply == HomeReply::Rejected ? 401 : 0);
 
     std::map<std::string, std::string> rooms;
@@ -241,9 +241,9 @@ static std::string messages()
         strftime(time, sizeof(time), "%Y-%m-%d %H:%M", &local);
         m["received"] = time;
         m["new"]      = n.unread;
-        if (!n.sender.empty()) m["sender"] = n.sender;
-        if (!n.title.empty()) m["title"] = n.title;
-        if (!n.text.empty()) m["text"] = n.text;
+        if (!n.sender.empty()) m["sender"] = n.sender.c_str();
+        if (!n.title.empty()) m["title"] = n.title.c_str();
+        if (!n.text.empty()) m["text"] = n.text.c_str();
         notesMarkRead(n.id);
     }
     if (list.size() == 0) return "There are no messages.";

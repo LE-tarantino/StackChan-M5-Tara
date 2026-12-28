@@ -17,8 +17,6 @@ static constexpr int SWIPE        = 28;  // and go this far
 static constexpr int STATUS_HEIGHT = 27, SLIDER_STEP = 28, BAR_HEIGHT = STATUS_HEIGHT + 3 * SLIDER_STEP + 2;
 static constexpr int KEYS_HEIGHT  = 51;  // visible part, the keys reach over the lower edge
 static constexpr int HOUSE_WIDTH  = 76, KEY_WIDTH = 57, KEY_GAP = 2;
-static constexpr int TILT_STEP    = 50;  // tenths of a degree per press
-static constexpr uint32_t TILT_MS = 1500;  // how long the next press goes on from the last target
 static constexpr int SLIDE_MS     = 220;
 static constexpr uint32_t SHOW_MS = 4000;
 // If nobody reacts to a message for this long, it releases the app again and stays unread
@@ -180,28 +178,12 @@ void Overlay::buildKeys()
     auto head = [&add](int place, const lv_image_dsc_t* image, std::function<void()> action) {
         add(W - (3 - place) * (KEY_WIDTH + KEY_GAP), KEY_WIDTH, image, 11, std::move(action));
     };
-    head(0, &e_icon_head_up, [this]() { tilt(TILT_STEP); });
+    head(0, &e_icon_head_up, [this]() { tilt_.by(HeadTilt::STEP); });
     head(1, &e_icon_head_reset, [this]() {
         const Config c = configGet();
-        yaw_           = c.baseYaw;
-        pitch_         = c.basePitch;
-        moveHead();
+        tilt_.to(c.baseYaw, c.basePitch);
     });
-    head(2, &e_icon_head_down, [this]() { tilt(-TILT_STEP); });
-}
-
-// The servo limits it once more itself, also to the range before a blockage
-void Overlay::tilt(int step)
-{
-    if (!movedAt_ || lv_tick_elaps(movedAt_) > TILT_MS) sys::headAngles(yaw_, pitch_);
-    pitch_ = std::clamp(pitch_ + step, HEAD_PITCH_MIN, HEAD_PITCH_MAX);
-    moveHead();
-}
-
-void Overlay::moveHead()
-{
-    movedAt_ = lv_tick_get() | 1;
-    sys::headMove(yaw_, pitch_);
+    head(2, &e_icon_head_down, [this]() { tilt_.by(-HeadTilt::STEP); });
 }
 
 void Overlay::hide(bool animated)

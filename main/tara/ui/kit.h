@@ -18,11 +18,11 @@ LV_FONT_DECLARE(e_f20)
 LV_FONT_DECLARE(e_f24)
 LV_FONT_DECLARE(e_n30)
 LV_FONT_DECLARE(e_n44)
-extern const lv_image_dsc_t e_icon_ai, e_icon_printer, e_icon_home, e_icon_notes, e_icon_settings;
+extern const lv_image_dsc_t e_icon_ai, e_icon_printer, e_icon_home, e_icon_notes, e_icon_camera, e_icon_settings;
 extern const lv_image_dsc_t e_icon_light, e_icon_play, e_icon_pause, e_icon_stop, e_icon_cube, e_icon_house, e_icon_letter;
 extern const lv_image_dsc_t e_icon_up, e_icon_down, e_icon_left, e_icon_right;
-extern const lv_image_dsc_t e_choice_large[], e_choice_small[];  // 38 and 26 pixels, see choice_icons.h
-extern const lv_image_dsc_t e_icon_back, e_icon_gear, e_icon_refresh, e_icon_hourglass, e_icon_head_up, e_icon_head_down, e_icon_head_reset;
+extern const lv_image_dsc_t e_choice_huge[], e_choice_large[], e_choice_small[];  // 57, 38 and 26 pixels, see choice_icons.h
+extern const lv_image_dsc_t e_icon_back, e_icon_photos, e_icon_adjust, e_icon_gear, e_icon_refresh, e_icon_hourglass, e_icon_head_up, e_icon_head_down, e_icon_head_reset;
 }
 
 namespace kit {

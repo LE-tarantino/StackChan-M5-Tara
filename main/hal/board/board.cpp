@@ -23,6 +23,7 @@
 #include <esp_timer.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
+#include <mutex>
 #include <optional>
 
 static const char* TAG = "Board";
@@ -51,9 +52,17 @@ public:
 
     void light(int percent)
     {
+        std::lock_guard<std::mutex> lock(outputs_);
         // DLDO1 supplies the backlight. Below 2.5 V it is dark.
         if (percent > 0) chip_.write(0x99, 20 + std::min(percent, 100) * 8 / 100);
         chip_.change(0x90, 0x80, percent > 0 ? 0x80 : 0);
+    }
+
+    // ALDO4 supplies the memory card
+    void card(bool on)
+    {
+        std::lock_guard<std::mutex> lock(outputs_);
+        chip_.change(0x90, 0x08, on ? 0x08 : 0);
     }
 
     void off() { chip_.change(0x10, 0x01, 0x01); }
@@ -77,9 +86,10 @@ public:
 
 private:
     I2cRegisters chip_;
+    std::mutex outputs_;  // several tasks switch outputs in the same register
 };
 
-// Among other things, it holds the reset lines of display, touch and amplifier
+// Among other things, it holds the reset lines of display, touch, amplifier and camera
 class Ports {
 public:
     explicit Ports(i2c_master_bus_handle_t bus) : chip_(bus, 0x58)
@@ -96,11 +106,14 @@ public:
 
     void resetDisplay()
     {
-        chip_.write(0x03, 0b10000001);
+        chip_.write(0x03, 0b10000000);
         vTaskDelay(pdMS_TO_TICKS(20));
-        chip_.write(0x03, 0b10000011);
+        resetCamera(true);
         vTaskDelay(pdMS_TO_TICKS(10));
     }
+
+    // The camera is only out of reset while it is used
+    void resetCamera(bool on) { chip_.write(0x03, on ? 0b10000010 : 0b10000011); }
 
 private:
     I2cRegisters chip_;
@@ -191,7 +204,9 @@ StackChanAvatarDisplay* openDisplay(Ports& ports, const Touch& touch)
 {
     spi_bus_config_t bus = {};
     bus.mosi_io_num      = GPIO_NUM_37;
-    bus.miso_io_num      = GPIO_NUM_NC;
+    // Also the data/command line of the display. Its driver only drives the pin during its own transfers, and while the
+    // card is addressed it has the bus to itself.
+    bus.miso_io_num      = GPIO_NUM_35;
     bus.sclk_io_num      = GPIO_NUM_36;
     bus.quadwp_io_num    = GPIO_NUM_NC;
     bus.quadhd_io_num    = GPIO_NUM_NC;
@@ -208,6 +223,7 @@ StackChanAvatarDisplay* openDisplay(Ports& ports, const Touch& touch)
     wires.lcd_param_bits                = 8;
     esp_lcd_panel_io_handle_t io;
     ESP_ERROR_CHECK(esp_lcd_new_panel_io_spi(SPI3_HOST, &wires, &io));
+    gpio_pullup_en(GPIO_NUM_35);  // for the memory card
 
     esp_lcd_panel_dev_config_t config = {};
     config.reset_gpio_num             = GPIO_NUM_NC;
@@ -294,6 +310,16 @@ namespace hal_bridge {
 void board_init()
 {
     board = new Board;
+}
+
+void board_card_power(bool on)
+{
+    board->power.card(on);
+}
+
+void board_camera_reset(bool on)
+{
+    board->ports.resetCamera(on);
 }
 
 i2c_master_bus_handle_t board_get_i2c_bus()

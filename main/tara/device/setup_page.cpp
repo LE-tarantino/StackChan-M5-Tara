@@ -6,9 +6,11 @@
 #include "core/big_json.h"
 #include "core/config.h"
 #include "core/entity_codec.h"
+#include "core/secrets.h"
 #include "core/sys.h"
 #include "core/texts.h"
 #include "core/timezones.h"
+#include "device/card.h"
 #include "home/home_client.h"
 #include "home/home_pages.h"
 #include "net/http.h"
@@ -35,7 +37,7 @@ static const char* TAG = "tara-setup";
 extern const char pageStart[] asm("_binary_setup_page_html_start");
 extern const char pageEnd[] asm("_binary_setup_page_html_end");
 
-static constexpr size_t MAX_BODY    = 20 * 1024;
+static constexpr size_t MAX_BODY    = 40 * 1024;
 static constexpr size_t MAX_STATES  = 3 * 1024 * 1024;  // large installations deliver more than a megabyte
 static constexpr size_t MAX_KEY     = 512;
 static constexpr int MAX_WRONG_CODE = 20;
@@ -324,6 +326,8 @@ static esp_err_t save(httpd_req_t* req)
     Config checked            = before;
     DeviceChanges device;
     if (!applySettings(set, checked) || !readDeviceChanges(set, device)) return sendError(req, "settings");
+    if (checked.noteOnCard && !before.noteOnCard && card::info().state != card::State::Ready) return sendError(req, "card");
+    if (checked.visible(APP_CAMERA) && !before.visible(APP_CAMERA) && card::info().state != card::State::Ready) return sendError(req, "camera");
     auto erase = [&doc](const char* key) {
         for (JsonVariantConst item : doc["erase"].as<JsonArrayConst>()) {
             if (item == key) return true;
@@ -443,11 +447,76 @@ static esp_err_t printerValues(httpd_req_t* req)
     return err;
 }
 
+static void addSpace(JsonArray out, uint64_t total, uint64_t used)
+{
+    out.add(total);
+    out.add(used);
+}
+
+// What an app keeps in the device: name of the unit on the page, number and bytes
+static void addContent(JsonArray out, App app, const char* unit, size_t count, std::initializer_list<const char*> entries)
+{
+    size_t bytes = 0;
+    for (const char* entry : entries) bytes += secrets::size(entry, secrets::Area::Apps);
+    JsonArray item = out.add<JsonArray>();
+    item.add(static_cast<int>(app));
+    item.add(unit);
+    item.add(count);
+    item.add(bytes);
+}
+
+static esp_err_t storage(httpd_req_t* req)
+{
+    static const char* const STATES[] = {"unknown", "none", "unreadable", "ready", "formatting"};
+    JsonDocument doc;
+    if (const sys::Space apps = sys::appsSpace(); apps.total) {
+        addSpace(doc["apps"].to<JsonArray>(), apps.total, apps.used);
+        const Config c    = configGet();
+        JsonArray content = doc["content"].to<JsonArray>();
+        addContent(content, APP_HOME, "devices", c.haDevices.size(), {"home"});
+        addContent(content, APP_PRINTER, "printers", c.printerHost.empty() ? 0 : 1, {"printer"});
+        addContent(content, APP_CAMERA, "", 0, {"camera"});  // only its settings
+        addContent(content, APP_NOTES, "notes", notesOnCard() && notesKnown(NotesPlace::Card) ? 0 : notesGet().size(), {"notes", "messages"});
+    }
+    const card::Info info = card::info();
+    doc["card"]           = STATES[static_cast<int>(info.state)];
+    if (info.state == card::State::Ready) addSpace(doc["space"].to<JsonArray>(), info.total, info.used);
+    if (info.formatFailed) doc["failed"] = true;
+    std::string text;
+    serializeJson(doc, text);
+    return sendJson(req, text);
+}
+
+static esp_err_t folders(httpd_req_t* req)
+{
+    std::vector<card::Folder> found;
+    bool more = false;
+    if (!card::folders(found, more)) return sendError(req, "folders");
+    JsonDocument doc(bigJson());
+    JsonArray list = doc["list"].to<JsonArray>();
+    for (const card::Folder& f : found) {
+        JsonArray item = list.add<JsonArray>();
+        item.add(f.name);
+        item.add(f.depth);
+        const bool notes = f.app == APP_NOTES && notesOnCard() && notesKnown(NotesPlace::Card);  // all in one file
+        item.add(notes ? "notes" : f.app == APP_CAMERA ? "photos" : "files");
+        item.add(notes ? notesGet().size() : f.app == APP_CAMERA ? f.photos : f.files);
+        item.add(f.bytes);
+        if (f.partial) item.add(true);
+    }
+    if (more) doc["more"] = true;
+    std::string text;
+    serializeJson(doc, text);
+    return sendJson(req, text);
+}
+
 static esp_err_t onGet(httpd_req_t* req)
 {
     std::string path;
     if (!authorized(req, path)) return ESP_OK;
     if (path == "/entities") return entities(req);
+    if (path == "/storage") return storage(req);
+    if (path == "/storage/folders") return folders(req);
     return path == "/printer" ? printerValues(req) : sendPage(req);
 }
 
@@ -455,6 +524,10 @@ static esp_err_t onPost(httpd_req_t* req)
 {
     std::string path;
     if (!authorized(req, path)) return ESP_OK;
+    if (path == "/storage/format") {
+        card::format();
+        return storage(req);
+    }
     return save(req);
 }
 

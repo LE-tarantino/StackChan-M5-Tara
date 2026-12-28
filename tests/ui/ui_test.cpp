@@ -3,6 +3,7 @@
 
 // Draws the views on a PC and plays touches back. Every view is also saved as a picture in out/.
 // Usage: ui_test <picture.png> <language 0-3> <dark 0|1>
+#include "device/card.h"
 #include "core/config.h"
 #include "core/sys.h"
 #include "core/texts.h"
@@ -15,6 +16,7 @@
 #include "printer/printer_view.h"
 #include "printer/thumbnail.h"
 #include "settings/settings_view.h"
+#include "camera/camera_view.h"
 #include "ui/menu_view.h"
 #include "ui/user_bubble.h"
 #include "notes/notes.h"
@@ -28,6 +30,7 @@ std::string noteKeyCreate()
 #include <cstring>
 #include <fstream>
 #include <iostream>
+#include <utility>
 
 static uint32_t tick = 1000;
 static uint16_t fb[320 * 240];
@@ -180,7 +183,7 @@ void headMove(int y, int p)
     hp = p;
 }
 bool calibrated = true, headLoose = false, servosAnswer = true;
-int rawYaw = 468, rawPitch = 612, zeroYaw = 0, zeroPitch = 0;
+int rawYaw = 455, rawPitch = 612, zeroYaw = 0, zeroPitch = 0;
 bool headCalibrated()
 {
     return calibrated;
@@ -215,6 +218,10 @@ void setClock(int, int, int, int, int, int)
 }
 void applyNtp()
 {
+}
+Space appsSpace()
+{
+    return {.total = 258048, .used = 21504};
 }
 void restart()
 {
@@ -268,6 +275,107 @@ bool eraseSecrets()
     return true;
 }
 }  // namespace sys
+
+namespace card {
+Info now = {.state = State::None};
+Info info()
+{
+    return now;
+}
+void format()
+{
+    log_ += "format\n";
+    now.state = State::Formatting;
+}
+}  // namespace card
+
+void standbyWake()
+{
+}
+
+namespace camera {
+static State now     = State::Off;
+static Shot result   = Shot::None;
+static Head touched  = Head::None;
+static bool fresh, listing;
+static std::vector<card::FileName> stored;
+static std::string wanted;
+static uint16_t live[VIEW_W * VIEW_H];
+// Something like a landscape
+static void paint(uint16_t* out, int w, int h, int hue)
+{
+    for (int y = 0; y < h; y++) {
+        for (int x = 0; x < w; x++) {
+            const int hill = h / 2 + (x * 7 / w % 3) * h / 12;
+            out[y * w + x] = y < hill ? lv_color_to_u16(lv_color_make(120 + hue, 170 + y * 60 / h, 240)) : lv_color_to_u16(lv_color_make(60, 130 + hue - y * 60 / h, 50));
+        }
+    }
+}
+void open()
+{
+    log_ += "camera on\n";
+    now   = State::Live;
+    fresh = true;
+    paint(live, VIEW_W, VIEW_H, 0);
+}
+void close()
+{
+    log_ += "camera off\n";
+    now = State::Off;
+}
+State state()
+{
+    return now;
+}
+const uint16_t* view()
+{
+    return std::exchange(fresh, false) ? live : nullptr;
+}
+void shoot()
+{
+    log_ += "shoot\n";
+    result = Shot::Busy;
+}
+Shot shot()
+{
+    return result == Shot::Busy ? result : std::exchange(result, Shot::None);
+}
+Head head()
+{
+    return std::exchange(touched, Head::None);
+}
+void find()
+{
+    listing = true;
+}
+bool found(std::vector<card::FileName>& names)
+{
+    if (!std::exchange(listing, false)) return false;
+    names = stored;
+    return true;
+}
+void load(const std::string& name)
+{
+    wanted = name;
+}
+std::shared_ptr<const Photo> loaded()
+{
+    if (wanted.empty()) return nullptr;
+    auto p  = std::make_shared<Photo>();
+    p->name = std::exchange(wanted, "");
+    if (p->name.starts_with("0000")) return p;
+    p->width = 320, p->height = 240;
+    p->pixels.resize(320 * 240);
+    paint(p->pixels.data(), 320, 240, 60);
+    return p;
+}
+void remove(const std::string& name)
+{
+    log_ += "remove " + name + "\n";
+    std::erase_if(stored, [&](const card::FileName& f) { return name == f.text; });
+    listing = true;
+}
+}  // namespace camera
 
 static std::vector<uint8_t> png;
 void moonrakerGet(PrinterState& out, uint16_t* t, uint16_t* z)
@@ -475,20 +583,39 @@ int main(int argc, char** argv)
         }
     }
     {  // Menu
+        card::now      = {.state = card::State::Ready};
+        cfg.hiddenApps = 0;
         int opened = -1;
         MenuView m(scr, 0, [&](int i) { opened = i; });
         step = [&]() { m.update(); };
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 6; i++) {
             shot(("menu" + std::to_string(i)).c_str());
-            check(m.current() == i, "menu page");
+            check(m.current() == (i < APP_COUNT ? APP_ORDER[i] : APP_COUNT), "menu page");
             swipe(250, 120, 60, 125);
         }
         check(m.current() == 0, "menu runs in a circle");
         check(opened == -1, "swiping opens nothing");
         swipe(60, 120, 250, 125);
-        check(m.current() == 4, "menu backwards");
+        check(m.current() == 5, "menu backwards");
         tap(160, 120);
-        check(opened == 4, "tapping opens");
+        check(opened == 5, "tapping opens");
+        check(!m.outdated(), "the same card");
+        card::now.state = card::State::None;
+        run(1100);
+        check(m.outdated(), "the card is gone");
+        {
+            MenuView without(scr, APP_CAMERA, [](int) {});
+            step = [&]() { without.update(); };
+            for (int app : {int(APP_NOTES), 5, 0, 2, 1, 3}) {
+                check(without.current() == app, "no camera without a card");
+                swipe(250, 120, 60, 125);
+            }
+            run(1100);
+            check(!without.outdated(), "still no card");
+            card::now.state = card::State::Ready;
+            run(1100);
+            check(without.outdated(), "the card is back");
+        }
         step = nullptr;
     }
     // The first row of an app switches the app itself. Scrolls past it, so that the others are at the usual places.
@@ -570,24 +697,24 @@ int main(int argc, char** argv)
             step = nullptr;
         };
         {  // Two pages, the other way round, and back to the start when let go early
-            cfg.hiddenApps = 7;
+            cfg.hiddenApps = 7 | 1 << APP_CAMERA;
             MenuView m(scr, 3, [](int) {});
             step = [&]() { m.update(); };
             run(100);
-            for (int app : {4, 3, 4}) {
+            for (int app : {5, 3, 5}) {
                 swipe(60, 120, 250, 125);
                 check(m.current() == app, "two pages backwards");
             }
             swipe(160, 120, 130, 122);
-            check(m.current() == 4, "two pages, swipe too short");
+            check(m.current() == 5, "two pages, swipe too short");
             swipe(250, 120, 60, 125);
             check(m.current() == 3, "two pages, forwards again");
             step = nullptr;
         }
-        walk(1 << APP_NOTES, 3, {4, 0, 1, 2, 4});
-        walk(1 << APP_AI | 1 << APP_HOME, 0, {1, 3, 4, 1});
-        walk(7, 0, {3, 4, 3, 4});
-        walk(15, 2, {4, 4});
+        walk(1 << APP_NOTES, 3, {5, 0, 2, 1, 4, 5});
+        walk(1 << APP_AI | 1 << APP_HOME | 1 << APP_CAMERA, 0, {1, 3, 5, 1});
+        walk(23, 0, {3, 5, 3, 5});
+        walk(31, 2, {5, 5});
         cfg.hiddenApps = 1 << APP_NOTES;
         {
             Overlay o([](const Note*) {});
@@ -1073,6 +1200,34 @@ int main(int argc, char** argv)
         run(500);
         shot("ha_captions");
 
+        // Every layout: devices with and without icon, a long name, a sensor
+        cfg.haPages = "[0";
+        for (int layout = 1; layout < static_cast<int>(std::size(HOME_LAYOUTS)); layout++) {
+            const std::string all[] = {with("light.r0", 1), captioned("light.r1", 2, "Lampe über dem großen Schreibtisch"), with("cover.tor", 26), with("light.r2", 0)};
+            cfg.haPages += ",[[\"\"," + std::to_string(layout) + "]";
+            for (int k = 0; k < HOME_LAYOUTS[layout].tiles; k++) cfg.haPages += all[k];
+            cfg.haPages += "]";
+        }
+        cfg.haPages += "]";
+        entGen++;
+        pages = homePages(cfg.haPages, ents);
+        check(pages.size() == std::size(HOME_LAYOUTS) && pages[1].layout == 1 && pages[1].tile[1] == -1 && pages[6].layout == 6 && pages[6].tile[3] >= 0,
+              "layouts of the pages");
+        run(500);
+        for (int i = 0; i < 7; i++) swipe(60, 120, 260, 120);
+        for (int layout = 1; layout < static_cast<int>(std::size(HOME_LAYOUTS)); layout++) {
+            swipe(260, 120, 60, 120);
+            shot(("ha_layout_" + std::to_string(layout)).c_str());
+            log_.clear();
+            for (int k = 0; k < HOME_LAYOUTS[layout].tiles; k++) {
+                const HomeCell& c = HOME_LAYOUTS[layout].cell[k];
+                tap(c.x + c.w - 12, c.y + c.h - 12);
+                static const char* const TAPPED[] = {"tap light.r0", "tap light.r1", nullptr, "tap light.r2"};
+                check(TAPPED[k] ? logged(TAPPED[k]) : log_.empty(), "a tile of the layout");
+            }
+            run(3500);
+        }
+
         auto numbers = [](const char* in, const std::vector<int>& map, bool ok, const char* out) {
             JsonDocument doc;
             deserializeJson(doc, in);
@@ -1080,10 +1235,16 @@ int main(int argc, char** argv)
             return renumberHomePages(doc.as<JsonVariantConst>(), map, text) == ok && (!ok || text == out);
         };
         check(numbers(R"([["A",1,2,3,0],0,["",3]])", {5, 0, 7}, true, R"([["A",5,0,7],0,["",7]])"), "devices get new numbers");
-        check(numbers(R"([["A",1201,502,6803]])", {5, 0, 7}, true, R"([["A",1205,0,6807]])") && numbers(R"([["A",6901]])", {1}, false, ""),
+        check(numbers(R"([["A",12001,5002,68003]])", {5, 0, 7}, true, R"([["A",12005,0,68007]])") && numbers(R"([["A",69001]])", {1}, false, ""),
               "the icon stays with its device");
-        check(numbers(R"([["A",[1,"x \"y\""],[102,"gone"],[203,"z"],[1,""]]])", {5, 0, 7}, true, R"([["A",[5,"x \"y\""],0,[207,"z"],5]])"),
+        check(numbers(R"([["A",[1,"x \"y\""],[1002,"gone"],[2003,"z"],[1,""]]])", {5, 0, 7}, true, R"([["A",[5,"x \"y\""],0,[2007,"z"],5]])"),
               "the caption stays with its device");
+        check(numbers(R"([[["A",4],1,2,3],[["B",0],1]])", {5, 0, 7}, true, R"([[["A",4],5,0,7],["B",5]])"), "the layout stays with its page");
+        check(numbers(R"([[["A",1],1,1]])", {1}, false, "") && numbers(R"([[["A",7],1]])", {1}, false, "") &&
+                  numbers(R"([[["A",-1],1]])", {1}, false, "") && numbers(R"([[["A"],1]])", {1}, false, "") &&
+                  numbers(R"([[["A",1,1],1]])", {1}, false, "") && numbers(R"([[[1,1],1]])", {1}, false, "") &&
+                  numbers(R"([[["A","1"],1]])", {1}, false, ""),
+              "invalid layouts are refused");
         check(numbers(R"([["A",[1]]])", {1}, false, "") && numbers(R"([["A",[1,2]]])", {1}, false, "") &&
                   numbers(R"([["A",[1,"a\nb"]]])", {1}, false, "") && numbers(R"([["A",[9,"a"]]])", {1}, false, ""),
               "invalid captions are refused");
@@ -1101,7 +1262,7 @@ int main(int argc, char** argv)
     {  // Settings
         cfg.haToken = "eyJhbGciOiJIUzI1NiJ9.abcd91c2";
         cfg.haUrl   = "http://homeassistant.local:8123";
-        cfg.haDevices.resize(8);
+        cfg.haDevices = DeviceIds::List(8);
         SettingsView v(scr);
         step = [&]() { v.update(); };
         shot("set0");
@@ -1552,7 +1713,7 @@ int main(int argc, char** argv)
             check(!sys::calibrated && sys::headLoose, "no: nothing is stored");
             tap(160, 204);
             tap(240, 190);
-            check(sys::calibrated && sys::zeroYaw == 468 && sys::zeroPitch == 700, "yes: stored");
+            check(sys::calibrated && sys::zeroYaw == 455 && sys::zeroPitch == 700, "yes: stored");
             check(!sys::headLoose && sys::hy == HEAD_RESET_YAW && sys::hp == HEAD_RESET_PITCH, "the head moves to the front");
             tap(80, 204);
             check(sys::headLoose, "again");
@@ -1577,8 +1738,221 @@ int main(int argc, char** argv)
             tap(236, 139);
             check(chosen == 3, "language of a new device");
         }
+        {  // Memory
+            using card::State;
+            v.open(Page::Storage);
+            run(300);
+            shot("storage_none");
+            card::now = {.state = State::Unreadable, .formatFailed = true};
+            run(500);
+            swipe(160, 200, 160, 60);
+            shot("storage_unreadable");
+            card::now = {.state = State::Ready, .total = 31902400512ull, .used = 1503238553};
+            v.open(Page::Storage);
+            run(500);
+            for (int i = 0; i < 3; i++) swipe(160, 210, 160, 60);
+            shot("storage_ready");
+            tap(160, 150);
+            shot("storage_ask");
+            tap(80, 190);
+            check(card::now.state == State::Ready, "no");
+            tap(160, 150);
+            tap(240, 190);
+            check(logged("format"), "format after the question");
+            run(500);
+            shot("storage_formatting");
+            // The messages on the card
+            card::now       = {.state = State::None};
+            const Config was = cfg;
+            cfg.noteReceive = cfg.noteTone = true;
+            cfg.hiddenApps  = 0;
+            v.open(Page::Notes);
+            run(300);
+            swipe(160, 200, 160, 170);
+            shot("notes_card_missing");
+            tap(270, 218);
+            shot("notes_card_missing2");
+            check(!cfg.noteOnCard, "not without a card");
+            card::now = {.state = State::Ready, .total = 31902400512ull, .used = 0};
+            run(2500);
+            tap(270, 218);
+            run(500);
+            check(cfg.noteOnCard, "on");
+            shot("notes_card_on");
+            tap(270, 218);
+            shot("notes_card_ask");
+            tap(80, 190);
+            check(cfg.noteOnCard, "stays on");
+            tap(270, 218);
+            tap(240, 190);
+            check(!cfg.noteOnCard, "off after the question");
+            run(500);
+            cfg = was;
+        }
+        {  // Camera, switched on only with a card
+            const Config was = cfg;
+            check(cfg.cameraShoot == SHOOT_BY_DISPLAY && cfg.cameraTimer == TIMER_BY_STROKE, "usual triggers");
+            cfg.cameraShoot  = SHOOT_BY_HEAD;
+            cfg.hiddenApps   = 1 << APP_CAMERA;
+            card::now        = {.state = card::State::None};
+            v.open(Page::Camera);
+            run(300);
+            tap(270, 64);
+            shot("camera_needs_card");
+            check(!cfg.visible(APP_CAMERA), "no camera without a card");
+            card::now = {.state = card::State::Ready, .total = 31902400512ull, .used = 0};
+            run(4000);
+            tap(270, 64);
+            run(300);
+            check(cfg.visible(APP_CAMERA), "camera on");
+            shot("camera_settings");
+            card::now.state = card::State::None;
+            run(300);
+            shot("camera_settings_no_card");
+            v.open(Page::Apps);
+            run(300);
+            shot("camera_apps_no_card");
+            card::now.state = card::State::Ready;
+            v.open(Page::Camera);
+            run(300);
+            tap(100, 154);
+            check(cfg.cameraTimer == TIMER_BY_DISPLAY, "timer by the display");
+            tap(100, 109);
+            check(cfg.cameraShoot == SHOOT_BY_DISPLAY && cfg.cameraTimer == TIMER_BY_STROKE, "only one of them can be the display");
+            run(300);
+            tap(100, 154);
+            check(cfg.cameraTimer == TIMER_BY_STROKE, "the display stays with the photo");
+            cfg = was;
+        }
+        {  // A new device continues in the browser
+            sys::ws = sys::WifiState::Off;
+            SettingsView first(lv_screen_active(), Page::Wifi, true);
+            step = [&]() { first.update(); };
+            run(500);
+            tap(100, 60);
+            sys::ws = sys::WifiState::Connected;
+            run(1000);
+            shot("first_browser");
+            first.open(Page::Main);
+            run(500);
+            check(logged("setupStop"), "after the Wi-Fi comes the QR code");
+            tap(100, 60);
+            step = [&]() { v.update(); };
+        }
         for (int lang = 0; lang < LANGUAGE_COUNT; lang++) {
             setLanguage(lang);
+            for (const bool on : {true, false}) {
+                card::now      = {.state = on ? card::State::Ready : card::State::Unreadable, .total = 31902400512ull, .used = 1503238553};
+                cfg.noteOnCard = on;
+                v.open(on ? Page::Notes : Page::Storage);
+                run(500);
+                for (int i = 0; i < 4; i++) swipe(160, 210, 160, 60);
+                shot(((on ? "language_notes" : "language_storage") + std::to_string(lang)).c_str());
+            }
+            cfg.noteOnCard = false;
+            {  // Camera
+                const Config was = cfg;
+                cfg.hiddenApps   = 0;
+                card::now        = {.state = card::State::Ready, .total = 31902400512ull, .used = 0};
+                v.open(Page::Camera);
+                shot(("camera_settings" + std::to_string(lang)).c_str());
+                swipe(160, 210, 160, 60);
+                swipe(160, 210, 160, 60);
+                swipe(160, 210, 160, 60);
+                shot(("camera_settings_more" + std::to_string(lang)).c_str());
+                bool settings    = false;
+                camera::stored.clear();
+                for (const char* n : {"0000_0001.jpg", "2026-12-27_18-02-11.jpg", "2026-12-28_09-15-40.jpg"}) lv_strcpy(camera::stored.emplace_back().text, n);
+                log_.clear();
+                {
+                    CameraView view(lv_screen_active(), [&]() { settings = true; });
+                    bool dark  = false;
+                    step       = [&]() { view.update(dark); };
+                    auto name  = [lang](const char* n) { return n + std::to_string(lang); };
+                    run(600);
+                    check(logged("camera on"), "camera starts");
+                    shot(name("camera_live").c_str());
+                    const int pitch = sys::hp;
+                    tap(31, 49);
+                    tap(31, 49);
+                    check(sys::hp == pitch + 100, "raises the head");
+                    tap(31, 101);
+                    tap(31, 75);
+                    check(sys::hp == pitch + 50 && log_.empty(), "lowers the head, without a photo");
+                    cfg.cameraShoot = SHOOT_BY_HEAD;
+                    tap(100, 100);
+                    check(log_.empty(), "the display triggers nothing");
+                    camera::touched = camera::Head::Tap;
+                    run(50);
+                    check(logged("shoot"), "a tap on the head");
+                    camera::result = camera::Shot::Stored;
+                    shot(name("camera_stored").c_str());
+                    camera::touched = camera::Head::Stroke;
+                    cfg.cameraDelay = 3;
+                    run(600);
+                    check(log_.empty(), "counting down");
+                    shot(name("camera_count").c_str());
+                    tap(100, 100);
+                    run(4000);
+                    check(log_.empty(), "a tap cancels");
+                    camera::touched = camera::Head::Stroke;
+                    run(3200);
+                    check(logged("shoot"), "photo after the delay");
+                    camera::result = camera::Shot::Failed;
+                    shot(name("camera_failed").c_str());
+                    run(3500);
+                    cfg.cameraShoot = SHOOT_BY_DISPLAY;
+                    tap(289, 49);
+                    shot(name("camera_adjust").c_str());
+                    tap(200, 150);
+                    check(cfg.cameraEffect == EFFECT_SEPIA, "effect");
+                    tap(286, 194);
+                    tap(286, 194);
+                    tap(286, 194);
+                    check(cfg.cameraBrightness == 2, "brightness ends at 2");
+                    shot(name("camera_adjusted").c_str());
+                    tap(160, 60);
+                    check(log_.empty(), "the first tap closes the adjustments");
+                    tap(160, 200);
+                    check(logged("shoot"), "photo by the display");
+                    camera::result = camera::Shot::Stored;
+                    run(200);
+                    tap(289, 195);
+                    shot(name("camera_photo").c_str());
+                    swipe(60, 120, 250, 125);
+                    swipe(60, 120, 250, 125);
+                    shot(name("camera_unreadable").c_str());
+                    tap(293, 120);
+                    tap(276, 19);
+                    shot(name("camera_delete").c_str());
+                    tap(240, 190);
+                    run(300);
+                    check(logged("remove 2026-12-27_18-02-11.jpg"), "deletes the photo shown");
+                    camera::stored.clear();
+                    tap(25, 19);
+                    run(100);
+                    tap(289, 195);
+                    shot(name("camera_none").c_str());
+                    tap(25, 19);
+                    run(100);
+                    tap(289, 49);
+                    tap(31, 49);
+                    check(settings, "to the settings");
+                    dark = true;
+                    run(600);
+                    check(logged("camera off"), "off with the screen");
+                    dark = false;
+                    run(600);
+                    check(logged("camera on"), "on again");
+                    card::now.state = card::State::None;
+                    run(600);
+                    check(logged("camera off"), "off without the card");
+                    shot(name("camera_no_card").c_str());
+                    step = nullptr;
+                }
+                cfg  = was;
+                step = [&]() { v.update(); };
+            }
             {
                 bool later = false;
                 CalibrateView first(lv_screen_active(), CalibrateView::Mode::First, [&](bool ok) { later = !ok; });
@@ -1652,7 +2026,7 @@ int main(int argc, char** argv)
             check(layer() == 0, "swiping from the middle does nothing");
             opened = -1;
             swipe(250, 235, 60, 232);
-            check(m.current() == 4 && layer() == 0, "sideways at the edge turns the page");
+            check(m.current() == APP_COUNT && layer() == 0, "sideways at the edge turns the page");
             notesAdd({.title = "Waschmaschine", .text = "Die Wäsche ist fertig."});
             run(200);
             check(fx == "+", "pop-up");
@@ -1809,16 +2183,24 @@ int main(int argc, char** argv)
             run(200);
             check(notesGet().size() == 2, "one deleted");
             shot("messages_list2");
-            for (int i = 0; i < 12; i++) notesAdd({.title = "Nummer " + std::to_string(i), .text = "Text"});
+            for (int i = 0; i < 28; i++) notesAdd({.title = "Nummer " + std::to_string(i), .text = "Text"});
             run(200);
-            for (int i = 0; i < 14 && layer(); i++) tap(240, 205);
-            check(notesGet().size() == 12, "at most twelve");
-            swipe(160, 200, 160, 60);
+            for (int i = 0; i < 30 && layer(); i++) tap(240, 205);
+            check(notesGet().size() == 30, "many");
             shot("messages_many");
+            for (int i = 0; i < 12; i++) swipe(160, 210, 160, 50);
+            shot("messages_more");
+            {
+                const int before = lv_obj_get_child_count(lv_obj_get_child(lv_obj_get_child(lv_screen_active(), 0), -1));
+                tap(160, 215);
+                run(200);
+                shot("messages_more_shown");
+                check(lv_obj_get_child_count(lv_obj_get_child(lv_obj_get_child(lv_screen_active(), 0), -1)) == static_cast<unsigned>(before + 9), "the older ones on request");
+            }
             tap(250, 18);
             shot("messages_all");
             tap(80, 190);
-            check(notesGet().size() == 12, "No");
+            check(notesGet().size() == 30, "No");
             tap(250, 18);
             run(100);
             tap(240, 190);

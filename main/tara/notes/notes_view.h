@@ -15,12 +15,14 @@ public:
     void update();
 
 private:
+    static constexpr size_t STEP = 20;
     lv_obj_t *root_, *list_ = nullptr;
     std::function<void()> onSettings_;
     kit::Dialog dialog_;
     unsigned open_ = 0, wanted_ = 0;  // message being read, 0 = list. wanted_ applies from the next update().
     unsigned generation_ = 0;
     bool rebuild_        = false;  // the order has changed
+    size_t shown_        = STEP;  // every row takes up memory, the older ones only on request
     int scroll_          = 0;  // state of the list when a message was opened
 
     void build();

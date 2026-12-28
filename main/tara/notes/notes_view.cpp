@@ -52,6 +52,7 @@ void NotesView::buildOrder(bool bySender)
                        if (on) return;
                        configUpdate([sender](Config& c) { c.noteBySender = sender; });
                        scroll_  = 0;
+                       shown_   = STEP;
                        rebuild_ = true;
                    });
         x += 155;
@@ -75,7 +76,9 @@ void NotesView::buildList(std::vector<Note> notes)
         y += 34;
     }
     if (bySender) notesSortBySender(notes);
-    const Note* last = nullptr;
+    const Note* last  = nullptr;
+    const size_t more = notes.size() > shown_ ? notes.size() - shown_ : 0;
+    if (more) notes.resize(shown_);
     for (const Note& n : notes) {
         if (bySender && (!last || !sameSender(*last, n))) {
             line(list_, 14, y + 4, 292, &e_f14, SOFT, n.sender.empty() ? tr(T::noteNoSender) : n.sender.c_str());
@@ -93,6 +96,13 @@ void NotesView::buildList(std::vector<Note> notes)
         line(b, 12, 29, 284, &e_f12, SOFT, below.c_str());
         onEvent(b, LV_EVENT_SHORT_CLICKED, [this, id = n.id]() { wanted_ = id; });
         y += 57;
+    }
+    if (more) {
+        textButton(list_, 8, y, 304, 40, BUTTON, TEXT, &e_f14, (std::string(tr(T::notesMore)) + " (" + std::to_string(more) + ")").c_str(), [this]() {
+            shown_ += STEP;
+            scroll_  = lv_obj_get_scroll_y(list_);
+            rebuild_ = true;
+        });
     }
     lv_obj_update_layout(list_);
     lv_obj_scroll_to_y(list_, scroll_, LV_ANIM_OFF);

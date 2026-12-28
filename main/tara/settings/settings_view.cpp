@@ -3,8 +3,11 @@
 
 #include "settings_view.h"
 #include "licenses.h"
+#include "camera/picture.h"
 #include "core/clock.h"
+#include "core/size_text.h"
 #include "core/timezones.h"
+#include "device/card.h"
 #include "notes/notes.h"
 #ifdef ESP_PLATFORM
 #include <lwip/sockets.h>
@@ -14,6 +17,7 @@
 #include <algorithm>
 #include <cstring>
 #include <ctime>
+#include <utility>
 
 using namespace kit;
 
@@ -39,6 +43,8 @@ static std::string maskedKey(const std::string& key)
 static constexpr T LEVEL_NAMES[WAKE_LEVELS]      = {T::levelLow, T::levelMedium, T::levelHigh};
 static constexpr T IDLE_NAMES[IDLE_LEVELS]       = {T::idleNever, T::idleLittle, T::idleMedium, T::idleMuch};
 
+static constexpr T EFFECT_NAMES[EFFECT_COUNT] = {T::effectNormal, T::effectMono, T::effectSepia, T::effectNegative};
+
 static std::string wakeName(int word)
 {
     return word == WAKE_COMPUTER ? "Computer" : word == WAKE_STACKCHAN ? "Hi StackChan" : tr(T::wakeOff);
@@ -47,10 +53,10 @@ static std::string wakeName(int word)
 // The app a page belongs to, -1 = none
 static int appOf(Page page)
 {
-    return page == Page::Ai ? APP_AI : page == Page::Printer ? APP_PRINTER : page == Page::Home ? APP_HOME : page == Page::Notes ? APP_NOTES : -1;
+    return page == Page::Ai ? APP_AI : page == Page::Printer ? APP_PRINTER : page == Page::Home ? APP_HOME : page == Page::Notes ? APP_NOTES : page == Page::Camera ? APP_CAMERA : -1;
 }
 
-SettingsView::SettingsView(lv_obj_t* parent, Page start) : page_(start), next_(start)
+SettingsView::SettingsView(lv_obj_t* parent, Page start, bool firstSetup) : page_(start), next_(start), firstSetup_(firstSetup)
 {
     root_ = box(parent, 0, 0, W, H, BG);
     update();
@@ -103,7 +109,8 @@ Page SettingsView::parentOf(Page page) const
         case Page::Ai:
         case Page::Printer:
         case Page::Home:
-        case Page::Notes: return Page::Apps;
+        case Page::Notes:
+        case Page::Camera: return Page::Apps;
         case Page::Display:
         case Page::Language:
         case Page::Sounds:
@@ -111,10 +118,10 @@ Page SettingsView::parentOf(Page page) const
         case Page::Wifi:
         case Page::Bluetooth:
         case Page::Nfc: return Page::Connections;
-        case Page::Camera:
         case Page::Proximity: return Page::Sensors;
         case Page::Security:
         case Page::Servos:
+        case Page::Storage:
         case Page::Reset:
         case Page::Version: return Page::System;
         default: return Page::Main;
@@ -175,11 +182,11 @@ void SettingsView::buildMain()
         Page page;
         std::initializer_list<T> content;
     } areas[] = {
-        {T::apps, Page::Apps, {T::appAi, T::printMonitor, T::appHome, T::notes}},
+        {T::apps, Page::Apps, {T::appAi, T::appHome, T::printMonitor, T::camera, T::notes}},
         {T::interface_, Page::Interface, {T::display, T::language, T::timeOfDay, T::systemSounds}},
         {T::connections, Page::Connections, {T::wifi, T::bluetooth, T::nfc}},
-        {T::sensors, Page::Sensors, {T::camera, T::proximity}},
-        {T::power, Page::System, {T::security, T::reset, T::version}},
+        {T::sensors, Page::Sensors, {T::proximity}},
+        {T::power, Page::System, {T::security, T::storage, T::reset, T::version}},
     };
     list_ = scrollArea(root_, HEADER, 5);
     shownRows_.clear();
@@ -193,14 +200,22 @@ void SettingsView::buildMain()
     }
 }
 
+// Then it is not in the main menu either, although it is switched on
+static bool cameraLacksCard()
+{
+    const card::State state = card::info().state;
+    return state != card::State::Ready && state != card::State::Unknown;
+}
+
 std::vector<SettingsView::Entry> SettingsView::entries() const
 {
     const Config c = configGet();
     if (page_ == Page::Apps) {
         std::vector<Entry> apps = {
             {tr(T::appAi), std::string("ChatGPT") + (c.openaiKey.empty() ? std::string(": ") + tr(T::keyMissing) : ""), Page::Ai},
-            {tr(T::printMonitor), c.printerHost.empty() ? tr(T::notConfigured) : c.printerHost, Page::Printer},
             {tr(T::appHome), c.haToken.empty() ? tr(T::notConfigured) : std::to_string(c.haDevices.size()) + " " + tr(T::devices), Page::Home},
+            {tr(T::printMonitor), c.printerHost.empty() ? tr(T::notConfigured) : c.printerHost, Page::Printer},
+            {tr(T::camera), tr(cameraLacksCard() ? T::notesCardNeeded : EFFECT_NAMES[c.cameraEffect]), Page::Camera},
             {tr(T::notes), tr(c.noteReceive ? T::on : T::off), Page::Notes},
         };
         for (Entry& e : apps) {
@@ -227,15 +242,16 @@ std::vector<SettingsView::Entry> SettingsView::entries() const
         };
     }
     if (page_ == Page::Sensors) {
-        return {{tr(T::camera), tr(T::coming), Page::Camera}, {tr(T::proximity), tr(T::coming), Page::Proximity}};
+        return {{tr(T::proximity), tr(T::coming), Page::Proximity}};
     }
     if (page_ == Page::System) {
         return {
             {tr(T::security), tr(sys::phraseAsks() ? T::phraseAsk : T::phraseAuto), Page::Security},
+            {tr(T::storage), tr(T::storageDetails), Page::Storage},
             {tr(T::reset), tr(T::resetDetails), Page::Reset},
+            {tr(T::servos), tr(sys::headCalibrated() ? T::servosDetails : T::servosMissing), Page::Servos},
             {tr(T::version), sys::version(), Page::Version},
             {tr(T::setupTitle), tr(T::setupAll), Page::Qr},
-            {tr(T::servos), tr(sys::headCalibrated() ? T::servosDetails : T::servosMissing), Page::Servos},
         };
     }
     return {};
@@ -299,6 +315,7 @@ std::string SettingsView::title() const
         case Page::Sounds: return tr(T::systemSounds);
         case Page::Security: return tr(T::security);
         case Page::Servos: return tr(T::servos);
+        case Page::Storage: return tr(T::storage);
         case Page::Reset: return tr(T::reset);
         case Page::Version: return tr(T::version);
         case Page::License: return LICENSES[license_].name;
@@ -309,12 +326,12 @@ std::string SettingsView::title() const
 
 const char* SettingsView::note() const
 {
-    if (const int app = appOf(page_); app >= 0 && !configGet().visible(static_cast<App>(app))) return tr(T::hiddenNote);
+    if (const int app = appOf(page_); app >= 0 && !configGet().visible(static_cast<App>(app))) return tr(app == APP_CAMERA ? T::cameraNeedsCard : T::hiddenNote);
     switch (page_) {
         case Page::Bluetooth:
         case Page::Nfc:
-        case Page::Camera:
         case Page::Proximity: return tr(T::comingNote);
+        case Page::Camera: return tr(cameraLacksCard() ? T::cameraNeedsCard : T::cameraNote);
         case Page::Printer: return tr(T::printerNote);
         case Page::AiModel: return tr(T::modelNote);
         case Page::AiSearch: return tr(T::searchNote);
@@ -324,6 +341,8 @@ const char* SettingsView::note() const
         case Page::AiWake: return tr(T::wakeNote);
         case Page::Sounds: return tr(T::soundsNote);
         case Page::Display: return tr(T::idleNote);
+        case Page::Storage: return tr(T::storageNote);
+        case Page::Notes: return configGet().receivesNotes() && configGet().noteOnCard ? tr(T::notesCardNote) : "";
         case Page::Security: return tr(T::securityNote);
         default: return "";
     }
@@ -343,7 +362,7 @@ void SettingsView::buildList()
     header(title().c_str());
     list_ = scrollArea(root_, HEADER_BACK, 24);
     const std::vector<Row> all = rows();
-    shownRows_                 = signature(all);
+    shownRows_                 = signature(all) + note();
     int y                      = 0;
     for (const Row& row : all) {
         addRow(row, y, 40);
@@ -521,9 +540,11 @@ std::vector<SettingsView::Row> SettingsView::rows()
         }
     };
     // Everything else only shows while the app does
+    if (page_ == Page::Camera) card::info();  // so that it is found before the switch is tapped
     if (const int app = appOf(page_); app >= 0) {
         const bool shown = c.visible(static_cast<App>(app));
-        r.push_back({.kind = Row::Switch, .label = tr(T::showApp), .on = shown, .action = [app]() {
+        r.push_back({.kind = Row::Switch, .label = tr(T::showApp), .on = shown, .action = [this, app, shown]() {
+                         if (app == APP_CAMERA && !shown && card::info().state != card::State::Ready) return toast_.show(lv_layer_top(), tr(T::cameraNeedsCard));
                          configUpdate([app](Config& x) { x.hiddenApps ^= 1 << app; });
                          // What is still unread would otherwise stay lit
                          if (!configGet().visible(APP_NOTES)) notesMarkAllRead();
@@ -660,7 +681,35 @@ std::vector<SettingsView::Row> SettingsView::rows()
             toggle(T::notesTone, c.noteTone, &Config::noteTone);
             if (c.noteTone) volume(T::volume, c.noteVolume, [](int v) { configUpdate([v](Config& x) { x.noteVolume = v; }); });
             toggle(T::notesLeds, c.noteLeds, &Config::noteLeds);
+            card::info();  // so that it is found before the switch is tapped
+            r.push_back({.kind = Row::Switch, .label = tr(T::notesOnCard), .on = c.noteOnCard, .action = [this, on = !c.noteOnCard]() { useCardForNotes(on); }});
             idle(APP_NOTES);
+            break;
+        case Page::Camera:
+            r.push_back({.label = tr(T::cameraShoot), .value = tr(c.cameraShoot == SHOOT_BY_DISPLAY ? T::tapDisplay : T::tapHead), .action = []() {
+                             configUpdate([](Config& x) {
+                                 x.cameraShoot = x.cameraShoot == SHOOT_BY_HEAD ? SHOOT_BY_DISPLAY : SHOOT_BY_HEAD;
+                                 if (x.cameraShoot == SHOOT_BY_DISPLAY) x.cameraTimer = TIMER_BY_STROKE;  // the display is taken
+                             });
+                         }});
+            r.push_back({.label = tr(T::cameraTimer), .value = tr(c.cameraTimer == TIMER_BY_DISPLAY ? T::tapDisplay : T::strokeHead)});
+            if (c.cameraShoot == SHOOT_BY_HEAD) {
+                r.back().action = []() {
+                    configUpdate([](Config& x) { x.cameraTimer = x.cameraTimer == TIMER_BY_STROKE ? TIMER_BY_DISPLAY : TIMER_BY_STROKE; });
+                };
+            }
+            r.push_back({.label = tr(T::cameraDelay), .value = durationText(c.cameraDelay), .edit = [this, delay = c.cameraDelay]() {
+                             pad_.open(root_, {.caption = tr(T::cameraDelay), .value = delay, .min = CAMERA_DELAY_MIN, .max = CAMERA_DELAY_MAX, .unit = " s"},
+                                       [](int v) { configUpdate([v](Config& x) { x.cameraDelay = v; }); });
+                         }});
+            toggle(T::cameraSound, c.cameraSound, &Config::cameraSound);
+            r.push_back({.label = tr(T::cameraEffect), .value = tr(EFFECT_NAMES[c.cameraEffect]), .action = []() {
+                             configUpdate([](Config& x) { x.cameraEffect = (x.cameraEffect + 1) % EFFECT_COUNT; });
+                         }});
+            r.push_back({.label = tr(T::fullBrightness), .value = (c.cameraBrightness > 0 ? "+" : "") + std::to_string(c.cameraBrightness), .action = []() {
+                             configUpdate([](Config& x) { x.cameraBrightness = x.cameraBrightness >= CAMERA_BRIGHTNESS ? -CAMERA_BRIGHTNESS : x.cameraBrightness + 1; });
+                         }});
+            idle(APP_CAMERA);
             break;
         case Page::AiKey: keyRows(r, sys::Key::OpenAi, c.openaiKey); break;
         case Page::HomeKey: keyRows(r, sys::Key::Home, c.haToken); break;
@@ -747,6 +796,7 @@ std::vector<SettingsView::Row> SettingsView::rows()
                          .action = [this]() { sys::phraseAsks() ? open(Page::PhraseAuto) : static_cast<void>(sys::phraseAskAlways()); }});
             link(T::phraseChange, "", Page::Phrase);
             break;
+        case Page::Storage: storageRows(r); break;
         case Page::Reset:
             r.push_back({.label = tr(T::powerOff), .value = SYM_NEXT, .action = [this]() {
                              dialog_.open(root_, tr(T::askPowerOff), tr(T::powerOffHint), tr(T::yesPowerOff), 0xC62828, []() { sys::powerOff(); });
@@ -778,6 +828,42 @@ std::vector<SettingsView::Row> SettingsView::rows()
         default: break;
     }
     return r;
+}
+
+void SettingsView::storageRows(std::vector<Row>& out)
+{
+    const bool comma = configGet().language != 1;  // all but English
+    auto space       = [&](uint64_t total, uint64_t used) {
+        out.push_back({.label = tr(T::spaceTotal), .value = sizeText(total, comma)});
+        out.push_back({.label = tr(T::spaceUsed), .value = sizeText(used, comma)});
+        out.push_back({.label = tr(T::spaceFree), .value = sizeText(total - used, comma)});
+    };
+    if (const sys::Space apps = sys::appsSpace(); apps.total) {
+        out.push_back({.kind = Row::Heading, .label = tr(T::spaceApps)});
+        space(apps.total, apps.used);
+    }
+    out.push_back({.kind = Row::Heading, .label = tr(T::memoryCard)});
+    const card::Info info = card::info();
+    switch (info.state) {
+        case card::State::Unknown: out.push_back({.label = tr(T::searching)}); return;
+        case card::State::None: out.push_back({.label = tr(T::cardNone)}); break;
+        case card::State::Unreadable: out.push_back({.label = tr(T::cardUnreadable)}); break;
+        case card::State::Formatting: out.push_back({.label = tr(T::cardFormatting)}); return;
+        case card::State::Ready: space(info.total, info.used); break;
+    }
+    if (info.formatFailed) out.push_back({.label = tr(T::formatFailed)});
+    if (info.state == card::State::None) return;
+    out.push_back({.label = tr(T::cardFormat), .value = SYM_NEXT, .action = [this]() {
+                       dialog_.open(root_, tr(T::askFormat), tr(T::askFormatHint), tr(T::yesFormat), 0xC62828, []() { card::format(); });
+                   }});
+}
+
+void SettingsView::useCardForNotes(bool on)
+{
+    auto change = [on]() { configUpdate([on](Config& c) { c.noteOnCard = on; }); };
+    if (!on) return dialog_.open(root_, tr(T::askCardOff), tr(T::askCardOffHint), tr(T::yesCardOff), 0xC62828, change);
+    if (card::info().state != card::State::Ready) return toast_.show(lv_layer_top(), tr(T::notesCardNeeded));
+    change();
 }
 
 void SettingsView::connectWifi(const std::string& ssid, const std::string& password)
@@ -1050,9 +1136,13 @@ void SettingsView::update()
         toast_.show(lv_layer_top(), text.c_str());
     } else if (connecting_ && sys::wifiState() == sys::WifiState::Connected) {
         connecting_ = false;
-        char text[80];
-        lv_snprintf(text, sizeof(text), tr(T::connectedTo), sys::wifiSsid().c_str());
-        toast_.show(lv_layer_top(), text);
+        if (std::exchange(firstSetup_, false)) {
+            openQr(Page::Main);  // the rest of a new device is easier in the browser. A note would cover the code.
+        } else {
+            char text[80];
+            lv_snprintf(text, sizeof(text), tr(T::connectedTo), sys::wifiSsid().c_str());
+            toast_.show(lv_layer_top(), text);
+        }
     }
 
     if (page_ == Page::Qr) {
@@ -1078,7 +1168,7 @@ void SettingsView::update()
     if (list_ && !dialog_.isOpen() && !pad_.isOpen() && !lv_obj_is_scrolling(list_)) {
         lv_indev_t* touch = lv_indev_active() ? lv_indev_active() : lv_indev_get_next(nullptr);
         if (touch && lv_indev_get_state(touch) == LV_INDEV_STATE_PRESSED) return;
-        if (signature(rows()) != shownRows_) rebuild();
+        if (signature(rows()) + note() != shownRows_) rebuild();
     }
 }
 

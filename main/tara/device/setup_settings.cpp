@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "setup_settings.h"
+#include "camera/picture.h"
 #include "core/texts.h"
 #include "core/timezones.h"
 #include <algorithm>
@@ -17,6 +18,7 @@ struct Switch {
 constexpr Switch SWITCHES[] = {
     {"reactions", &Config::reactions}, {"receive", &Config::noteReceive},
     {"by_sender", &Config::noteBySender},  {"tone", &Config::noteTone},             {"leds", &Config::noteLeds},
+    {"on_card", &Config::noteOnCard},      {"cam_sound", &Config::cameraSound},
     {"move", &Config::noteMove},             {"dark", &Config::dark},
     {"base_menu", &Config::baseInMenu},    {"ntp", &Config::ntp},                   {"sounds", &Config::systemSounds},
 };
@@ -43,6 +45,11 @@ constexpr Number NUMBERS[] = {
     {"tilt", &Config::basePitch, HEAD_PITCH_MIN / 10, HEAD_PITCH_MAX / 10, 10},
     {"language", &Config::language, 0, LANGUAGE_COUNT - 1},
     {"sound_volume", &Config::systemVolume, VOLUME_MIN, 100},
+    {"cam_by", &Config::cameraShoot, 0, SHOOT_BY_DISPLAY},
+    {"cam_timer", &Config::cameraTimer, 0, TIMER_BY_DISPLAY},
+    {"cam_delay", &Config::cameraDelay, CAMERA_DELAY_MIN, CAMERA_DELAY_MAX},
+    {"cam_effect", &Config::cameraEffect, 0, EFFECT_COUNT - 1},
+    {"cam_light", &Config::cameraBrightness, -CAMERA_BRIGHTNESS, CAMERA_BRIGHTNESS},
     {"hidden", &Config::hiddenApps, 0, (1 << APP_COUNT) - 1},
     {"no_dim", &Config::noDim, 0, (1 << APP_COUNT) - 1},
     {"no_off", &Config::noOff, 0, (1 << APP_COUNT) - 1},
@@ -68,7 +75,11 @@ constexpr Wait WAITS[] = {
     X(notesLeds) X(notesMove) X(noteByTime) X(noteBySender) X(darkMode) X(fullBrightness) X(dimmed)       \
     X(basePosition) X(baseInMenu) X(turn) X(tilt) X(fromInternetShort) X(timeServer) X(timeZone) X(soundsNote) X(hiddenNote)     \
     X(networkName) X(address) X(strong) X(medium) X(weak) X(phraseWhen) X(phraseAsk) X(phraseAuto) X(securityNote)     \
-    X(numberRange) X(micSwitch) X(headTop) X(connections) X(bluetooth) X(nfc) X(sensors) X(camera) X(proximity) X(comingNote) X(coming)
+    X(numberRange) X(micSwitch) X(headTop) X(connections) X(bluetooth) X(nfc) X(sensors) X(camera) X(proximity) X(comingNote) X(coming) \
+    X(storage) X(spaceApps) X(memoryCard) X(spaceTotal) X(spaceUsed) X(spaceFree) X(cardNone) X(cardUnreadable) X(cardFormatting)     \
+    X(cardFormat) X(askFormat) X(askFormatHint) X(yesFormat) X(formatFailed) X(storageNote) X(notesOnCard) X(notesCardNote)          \
+    X(notesCardNeeded) X(askCardOffHint) X(searching) X(cameraNeedsCard) X(cameraShoot) X(cameraTimer) X(tapHead) X(strokeHead) X(tapDisplay)              \
+    X(cameraDelay) X(cameraSound) X(cameraEffect) X(effectNormal) X(effectMono) X(effectSepia) X(effectNegative) X(cameraNote)
 
 bool listed(const std::vector<AiModel>& models, const std::string& id)
 {

@@ -8,7 +8,7 @@
 #include <string>
 #include <random>
 typedef int esp_err_t;
-enum { ESP_OK = 0, ESP_FAIL = -1, ESP_ERR_NVS_NOT_FOUND = 0x1102 };
+enum { ESP_OK = 0, ESP_FAIL = -1, ESP_ERR_NOT_FOUND = 0x105, ESP_ERR_NVS_NOT_FOUND = 0x1102 };
 inline const char* esp_err_to_name(int)
 {
     return "err";
@@ -62,7 +62,7 @@ inline int esp_register_shutdown_handler(void (*f)())
 }
 inline int nvsFail = 0;
 typedef std::string* nvs_handle_t;
-enum { NVS_READONLY, NVS_READWRITE, NVS_READWRITE_PURGE };
+enum nvs_open_mode_t { NVS_READONLY, NVS_READWRITE, NVS_READWRITE_PURGE };
 inline std::map<std::string, std::string> nvsData;
 inline int nvs_open(const char* ns, int mode, nvs_handle_t* h)
 {
@@ -73,6 +73,26 @@ inline int nvs_open(const char* ns, int mode, nvs_handle_t* h)
     }
     *h = new std::string(p);
     return 0;
+}
+// The second partition is part of the same map, its namespaces begin with "apps:"
+inline bool partitionMissing = false;
+inline int nvs_open_from_partition(const char* partition, const char* ns, int mode, nvs_handle_t* h)
+{
+    if (partitionMissing) return ESP_ERR_NOT_FOUND;
+    return nvs_open((std::string(partition) + ":" + ns).c_str(), mode, h);
+}
+inline int nvs_flash_init_partition(const char*)
+{
+    return partitionMissing ? ESP_ERR_NOT_FOUND : ESP_OK;
+}
+inline int nvs_flash_deinit_partition(const char*)
+{
+    return ESP_OK;
+}
+inline int nvs_flash_erase_partition(const char* partition)
+{
+    std::erase_if(nvsData, [&](auto& x) { return x.first.rfind(std::string(partition) + ":", 0) == 0; });
+    return ESP_OK;
 }
 inline void nvs_close(nvs_handle_t h)
 {
@@ -93,7 +113,9 @@ inline int nvs_erase_key(nvs_handle_t h, const char* k)
 }
 inline int nvs_set_blob(nvs_handle_t h, const char* k, const void* d, size_t n)
 {
-    if (nvsFail) return ESP_FAIL;
+    // n > 0: the n-th one and all after it fail, like a full storage or a power failure
+    if (nvsFail == 1) return ESP_FAIL;
+    if (nvsFail) nvsFail--;
     nvsData[*h + k] = std::string((const char*)d, n);
     return 0;
 }

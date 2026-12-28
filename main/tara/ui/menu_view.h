@@ -12,6 +12,7 @@ public:
     MenuView(lv_obj_t* parent, int start, std::function<void(int)> onOpen);
     ~MenuView();
     void update();
+    bool outdated();  // the memory card came or went, and with it the camera
     int current() const { return apps_[pager_->current()]; }
 
 private:
@@ -20,4 +21,6 @@ private:
     std::vector<int> apps_;  // one per page
     lv_obj_t *unread_ = nullptr, *count_ = nullptr;
     int shownUnread_ = 0;
+    bool camera_     = false;  // whether it is in the menu
+    uint32_t checkedAt_ = 0;
 };

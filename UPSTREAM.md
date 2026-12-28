@@ -21,7 +21,7 @@ author.
 
 ## StackChan firmware
 
-Removed: all apps, the servers of M5Stack and XiaoZhi, Bluetooth, ESP-NOW, camera, video, the update over the air and the
+Removed: all apps, the servers of M5Stack and XiaoZhi, Bluetooth, ESP-NOW, camera (the camera app here is written anew), video, the update over the air and the
 web page for setting up Wi-Fi.
 
 Changed:
@@ -42,7 +42,7 @@ Changed:
   `avatar/skins/default/*`: small corrections for them. `head_pet.h`: reports a tap on the head.
 - `main/assets`: all sounds are new, `main/tara/tools/gen_sounds.py` creates them.
 
-`partitions.csv` is unchanged and has to stay like that, see the README.
+`partitions.csv` has one more area at the end, `apps`. The others are unchanged and have to stay like that, see the README.
 
 ## No longer included: xiaozhi-esp32, esp-wifi-connect and esp-ml307
 

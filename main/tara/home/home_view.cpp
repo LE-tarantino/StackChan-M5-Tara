@@ -6,6 +6,7 @@
 #include "core/texts.h"
 #include "home_client.h"
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <utility>
@@ -49,6 +50,28 @@ static std::string stateText(const HomeEntity& e)
         if (dot != std::string::npos && currentLanguage() != 1) text[dot] = ',';
     }
     return e.unit.empty() ? text : text + " " + e.unit;
+}
+
+// How a tile of a certain size looks. The name takes the first font in which it fits on one line, otherwise several lines
+// in the last one. An icon of the user is above the texts or on the left.
+struct TileStyle {
+    std::array<const lv_font_t*, 3> name;
+    int lines;
+    const lv_font_t* detail;
+    const lv_image_dsc_t* icons;
+    int icon;  // pixels
+    bool above;
+};
+static const TileStyle STYLES[] = {
+    {{&e_f16, &e_f14, &e_f14}, 2, &e_f12, e_choice_small, 26, false},   // six on a page
+    {{&e_f20, &e_f16, &e_f14}, 2, &e_f14, e_choice_small, 26, true},    // a quarter
+    {{&e_f24, &e_f20, &e_f16}, 2, &e_f16, e_choice_large, 38, false},   // full width, half the height
+    {{&e_f24, &e_f20, &e_f16}, 3, &e_f20, e_choice_huge, 57, true},    // full height
+};
+
+static int styleOf(const HomeCell& cell)
+{
+    return cell.h < 80 ? 0 : cell.h > 100 ? 3 : cell.w > 200 ? 2 : 1;
 }
 
 HomeView::HomeView(lv_obj_t* parent, std::function<void()> onSettings)
@@ -97,34 +120,44 @@ void HomeView::buildPages()
     if (before > 0 && before < static_cast<int>(pages.size())) pager_->show(before);
 }
 
-// Places as in boxOf() in setup_page.html
 void HomeView::buildTiles(lv_obj_t* parent, const HomePage& page)
 {
     const T usual = !page.noRoom ? T::favorites : rooms_.size() > 1 ? T::noRoom : T::appHome;
     header(parent, page.title.empty() ? tr(usual) : page.title.c_str());
-    for (int k = 0; k < HOME_TILES; k++) {
+    const HomeLayout& layout = HOME_LAYOUTS[page.layout];
+    for (int k = 0; k < layout.tiles; k++) {
         if (page.tile[k] < 0) continue;
-        const size_t index  = page.tile[k];
-        lv_obj_t* b = button(parent, 8 + k % 2 * 154, 28 + k / 2 * 61, 150, 57, BUTTON2, 12, nullptr);
+        const size_t index     = page.tile[k];
+        const HomeCell& cell   = layout.cell[k];
+        const int size         = styleOf(cell);
+        const TileStyle& style = STYLES[size];
+        lv_obj_t* b            = button(parent, cell.x, cell.y, cell.w, cell.h, BUTTON2, 12, nullptr);
         onEvent(b, LV_EVENT_SHORT_CLICKED, [this, index]() { tap(entities_[index]); });
         lv_obj_set_flex_flow(b, LV_FLEX_FLOW_COLUMN);
         lv_obj_set_flex_align(b, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-        Tile tile{b, label(b, &e_f16, TEXT, ""), label(b, &e_f12, SOFT, ""), index, page.caption[k]};
+        Tile tile{b, label(b, style.name[0], TEXT, ""), label(b, style.detail, SOFT, ""), index, page.caption[k]};
+        tile.width = cell.w - 8;
+        tile.size  = size;
         if (page.icon[k]) {
-            // On the left, the texts get the rest
-            tile.icon  = icon(b, &e_choice_small[page.icon[k] - 1], ACCENT);
-            tile.width = 106;
-            lv_obj_set_style_pad_left(b, 36, 0);
-            lv_obj_set_style_pad_right(b, 4, 0);
-            lv_obj_add_flag(tile.icon, LV_OBJ_FLAG_IGNORE_LAYOUT);
-            lv_obj_align(tile.icon, LV_ALIGN_LEFT_MID, -28, 0);
+            tile.icon = icon(b, &style.icons[page.icon[k] - 1], ACCENT);
+            if (style.above) {
+                lv_obj_move_to_index(tile.icon, 0);
+            } else {
+                // The texts get the rest
+                const int left = style.icon + 10;
+                tile.width     = cell.w - left - 8;
+                lv_obj_set_style_pad_left(b, left, 0);
+                lv_obj_set_style_pad_right(b, 4, 0);
+                lv_obj_add_flag(tile.icon, LV_OBJ_FLAG_IGNORE_LAYOUT);
+                lv_obj_align(tile.icon, LV_ALIGN_LEFT_MID, 8 - left, 0);
+            }
         }
         for (lv_obj_t* text : {tile.name, tile.detail}) {
             lv_obj_set_width(text, tile.width);
             lv_label_set_long_mode(text, LV_LABEL_LONG_DOT);
             lv_obj_set_style_text_align(text, LV_TEXT_ALIGN_CENTER, 0);
         }
-        lv_obj_set_height(tile.detail, lv_font_get_line_height(&e_f12));
+        lv_obj_set_height(tile.detail, lv_font_get_line_height(style.detail));
         onEvent(b, LV_EVENT_LONG_PRESSED, [this, index, caption = tile.caption]() {
             if (entities_[index].dimmable) openDimmer(index, caption.empty() ? entities_[index].name : caption);
         });
@@ -257,18 +290,23 @@ void HomeView::refresh()
 {
     for (const Tile& tile : tiles_) {
         const HomeEntity& e = entities_[tile.index];
-        // A long name takes two smaller lines
+        // A long name takes several smaller lines
         const std::string& name = tile.caption.empty() ? nameOf(e) : tile.caption;
         if (name != lv_label_get_text(tile.name)) {
-            auto fits = [&](const lv_font_t* font) {
+            const TileStyle& style = STYLES[tile.size];
+            auto sizeIn            = [&](const lv_font_t* font, int width) {
                 lv_point_t size;
-                lv_text_get_size(&size, name.c_str(), font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-                return size.x <= tile.width;
+                lv_text_get_size(&size, name.c_str(), font, 0, 0, width, LV_TEXT_FLAG_NONE);
+                return size;
             };
-            const lv_font_t* font = fits(&e_f16) ? &e_f16 : &e_f14;
-            const bool second     = !fits(font);
+            const lv_font_t* font = style.name.back();
+            for (const lv_font_t* larger : style.name) {
+                if (sizeIn(larger, LV_COORD_MAX).x > tile.width) continue;
+                font = larger;
+                break;
+            }
             lv_obj_set_style_text_font(tile.name, font, 0);
-            lv_obj_set_height(tile.name, lv_font_get_line_height(font) * (second ? 2 : 1));
+            lv_obj_set_height(tile.name, std::min<int>(sizeIn(font, tile.width).y, lv_font_get_line_height(font) * style.lines));
         }
         paint(e, name, tile.box, tile.name, tile.detail);
         if (tile.icon) {

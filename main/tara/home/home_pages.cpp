@@ -4,11 +4,12 @@
 #include "home_pages.h"
 #include "ui/choice_icons.h"
 #include <algorithm>
+#include <iterator>
 
-// A place is a number or [number, "caption"]
-static JsonVariantConst numberOf(JsonVariantConst place)
+// A place is a number or [number, "caption"], a title is a text or ["text", layout]
+static JsonVariantConst firstOf(JsonVariantConst value)
 {
-    return place.is<JsonArrayConst>() ? place[0] : place;
+    return value.is<JsonArrayConst>() ? value[0] : value;
 }
 
 // Titles and captions
@@ -84,9 +85,11 @@ std::vector<HomePage> homePages(const std::string& choice, const std::vector<Hom
     for (JsonVariantConst item : doc.as<JsonArrayConst>()) {
         if (pages.size() >= MAX_HOME_PAGES) break;
         HomePage page{.list = !item.is<JsonArrayConst>()};
+        const int layout = item[0][1] | 0;
+        if (layout > 0 && layout < static_cast<int>(std::size(HOME_LAYOUTS))) page.layout = layout;
         bool any = false;
-        for (int k = 0; k < HOME_TILES && !page.list; k++) {
-            const int stored = numberOf(item[k + 1]) | 0, number = stored % HOME_ICON;
+        for (int k = 0; k < HOME_LAYOUTS[page.layout].tiles && !page.list; k++) {
+            const int stored = firstOf(item[k + 1]) | 0, number = stored % HOME_ICON;
             page.icon[k] = std::min(stored / HOME_ICON, CHOICE_ICONS);
             for (size_t i = 0; number && i < entities.size(); i++) {
                 if (entities[i].number == number) page.tile[k] = i;
@@ -97,7 +100,7 @@ std::vector<HomePage> homePages(const std::string& choice, const std::vector<Hom
         const bool twice = page.list && std::any_of(pages.begin(), pages.end(), [](const HomePage& p) { return p.list; });
         if (twice || (!page.list && !any)) continue;
         if (!page.list) {
-            page.title = item[0] | "";
+            page.title = firstOf(item[0]) | "";
             if (page.title.empty()) nameAfterRoom(page, entities);
         }
         pages.push_back(std::move(page));
@@ -118,8 +121,13 @@ bool renumberHomePages(JsonVariantConst in, const std::vector<int>& number, std:
             pages.add(0);
             continue;
         }
-        if (!item.is<JsonArrayConst>() || !item[0].is<const char*>() || item.size() > HOME_TILES + 1) return false;
-        const std::string title = item[0].as<const char*>();
+        if (!item.is<JsonArrayConst>() || !firstOf(item[0]).is<const char*>()) return false;
+        const bool usual = !item[0].is<JsonArrayConst>();
+        const int layout = usual ? 0 : item[0][1] | -1;
+        if (!usual && item[0].size() != 2) return false;
+        if (layout < 0 || layout >= static_cast<int>(std::size(HOME_LAYOUTS))) return false;
+        if (static_cast<int>(item.size()) > HOME_LAYOUTS[layout].tiles + 1) return false;
+        const std::string title = firstOf(item[0]).as<const char*>();
         if (!validText(title)) return false;
         struct Place {
             int stored;
@@ -130,14 +138,20 @@ bool renumberHomePages(JsonVariantConst in, const std::vector<int>& number, std:
             const JsonVariantConst place = item[i];
             if (place.is<JsonArrayConst>() && (place.size() != 2 || !place[1].is<const char*>())) return false;
             const std::string caption = place[1] | "";
-            const int stored = numberOf(place) | -1, n = stored % HOME_ICON, icon = stored / HOME_ICON;
+            const int stored = firstOf(place) | -1, n = stored % HOME_ICON, icon = stored / HOME_ICON;
             if (stored < 0 || n > static_cast<int>(number.size()) || icon > CHOICE_ICONS || !validText(caption)) return false;
             const int now = n ? number[n - 1] : 0;
             tiles.push_back(now ? Place{now + icon * HOME_ICON, caption} : Place{0, ""});
         }
         while (!tiles.empty() && !tiles.back().stored) tiles.pop_back();
         JsonArray page = pages.add<JsonArray>();
-        page.add(title);
+        if (layout) {
+            JsonArray head = page.add<JsonArray>();
+            head.add(title);
+            head.add(layout);
+        } else {
+            page.add(title);
+        }
         for (const Place& tile : tiles) {
             if (tile.caption.empty()) {
                 page.add(tile.stored);

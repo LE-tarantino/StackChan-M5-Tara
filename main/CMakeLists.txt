@@ -25,6 +25,7 @@ idf_component_register(
         esp_driver_i2c
         esp_driver_i2s
         esp_driver_ledc
+        esp_driver_sdspi
         esp_driver_spi
         esp_driver_uart
         esp_http_client
@@ -35,9 +36,11 @@ idf_component_register(
         esp_psram
         esp_timer
         esp_wifi
+        fatfs
         mbedtls
         mooncake_log
         nvs_flash
+        sdmmc
         smooth_ui_toolkit
 )
 

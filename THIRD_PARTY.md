@@ -46,6 +46,10 @@ changed there is described in `UPSTREAM.md`.
 | esp_audio_effects | 1.3.0 | Espressif MIT | see below | - |
 | gmf_fft | 1.0.0 | Espressif MIT | see below | - |
 | esp_codec_dev | 1.6.2 | Apache-2.0 | Copyright (c) Espressif Systems (Shanghai) CO LTD | - |
+| esp32-camera | 2.1.9 | Apache-2.0 | Copyright (c) Espressif Systems (Shanghai) CO LTD JPEG encoder: Rich Geldreich, public domain | - |
+| OpenMV (in esp32-camera) | - | MIT | Copyright (c) 2013/2014 Ibrahim Abdelkader &lt;i.abdalkader@gmail.com> | - |
+| esp_jpeg | 1.3.2 | Apache-2.0 | Copyright (c) Espressif Systems (Shanghai) CO LTD | - |
+| TJpgDec | - | TJpgDec | Copyright (C) 2021, ChaN, all right reserved. | - |
 | esp-dsp | 1.8.0 | Apache-2.0 | Copyright (c) Espressif Systems (Shanghai) CO LTD | - |
 | dl_fft | 0.8.1 | MIT | Copyright (c) Espressif Systems (Shanghai) CO LTD | - |
 | BMI270 SensorAPI | - | BSD-3-Clause | see below | `main/hal/drivers/bmi270/BMI270_SensorAPI` |
@@ -63,7 +67,7 @@ changed there is described in `UPSTREAM.md`.
 
 ## License texts
 
-### StackChan M5 Tara, StackChan (M5Stack), FreeRTOS, SPIFFS, HTTP Parser, Xtensa HAL, LVGL, QR Code generator, printf (mpaland), dl_fft, FTServo_Arduino, ArduinoJson, cJSON, mooncake_log, {fmt}, smooth_ui_toolkit
+### StackChan M5 Tara, StackChan (M5Stack), FreeRTOS, SPIFFS, HTTP Parser, Xtensa HAL, LVGL, QR Code generator, printf (mpaland), OpenMV (in esp32-camera), dl_fft, FTServo_Arduino, ArduinoJson, cJSON, mooncake_log, {fmt}, smooth_ui_toolkit
 
 ```text
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
@@ -73,7 +77,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### ESP-IDF, Mbed TLS, esp_lvgl_port, esp_lcd_ili9341, esp_codec_dev, esp-dsp, Material Design Icons, xiaozhi-fonts
+### ESP-IDF, Mbed TLS, esp_lvgl_port, esp_lcd_ili9341, esp_codec_dev, esp32-camera, esp_jpeg, esp-dsp, Material Design Icons, xiaozhi-fonts
 
 ```text
 Apache License
@@ -1378,6 +1382,16 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 DEALINGS IN THE SOFTWARE.
 
 SPDX-License-Identifier: LicenseRef-Espressif-Modified-MIT
+```
+
+### TJpgDec
+
+```text
+The TJpgDec module is a free software and there is NO WARRANTY.
+
+No restriction on use. You can use, modify and redistribute it for personal, non-profit or commercial products UNDER YOUR RESPONSIBILITY.
+
+Redistributions of source code must retain the above copyright notice.
 ```
 
 ### BMI270 SensorAPI

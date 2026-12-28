@@ -5,10 +5,12 @@
 #include "ai/assistant.h"
 #include "core/config.h"
 #include "core/secrets.h"
+#include "card.h"
 #include "core/sys.h"
 #include "leds.h"
 #include "net/http.h"
 #include "notes/notes.h"
+#include "notes/notes_store.h"
 #include "tone.h"
 #include <assets/assets.h>
 #include <atomic>
@@ -19,6 +21,7 @@
 #include <hal/board/hal_bridge.h>
 #include <hal/hal.h>
 #include <mutex>
+#include <nvs.h>
 #include <sys/time.h>
 
 namespace sys {
@@ -157,6 +160,7 @@ bool phraseAskAlways()
 bool eraseSecrets()
 {
     notesClear();
+    notesStoreErase();
     const bool ok = secrets::reset();
     if (!ok) leds::error();
     return ok;
@@ -218,6 +222,14 @@ void applyNtp()
 
 /* ---------------------------------- System ---------------------------------- */
 
+Space appsSpace()
+{
+    nvs_stats_t stats;
+    if (!secrets::appsUsable() || nvs_get_stats("apps", &stats) != ESP_OK) return {};
+    constexpr size_t ENTRY = 32;
+    return {.total = stats.total_entries * ENTRY, .used = (stats.total_entries - stats.available_entries) * ENTRY};
+}
+
 void restart()
 {
     leds::off();
@@ -227,6 +239,7 @@ void restart()
 void powerOff()
 {
     leds::off();
+    card::end();
     hal_bridge::board_power_off();
 }
 

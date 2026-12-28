@@ -220,7 +220,7 @@ static void homeTask(void*)
                 // The connection is only complete with the rooms, otherwise the tiles jump around
                 areasId    = id++;
                 areasSince = now();
-                socket->send(areasRequest(areasId, &c.haDevices));
+                socket->send(areasRequest(areasId, &c.haDevices.list()));
             } else if (type == "event" && areasId && doc["id"] == areasId) {
                 std::vector<HomeArea> areas;
                 if (parseAreas(doc["event"]["result"], areas)) {

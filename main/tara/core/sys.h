@@ -78,6 +78,12 @@ void setTimezone(const char* rule);
 void setClock(int year, int month, int day, int hour, int minute, int second = 0);
 void applyNtp();
 
+// Area of the flash for the apps
+struct Space {
+    size_t total = 0, used = 0;  // bytes, 0 = not available
+};
+Space appsSpace();
+
 void restart();
 void powerOff();
 const char* version();

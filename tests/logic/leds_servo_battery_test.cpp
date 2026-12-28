@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 // Colors of the LEDs, battery warning and protection of the servos
+#include "device/card_layout.h"
 #include "leds_logic.h"
 #include "servo_guard.h"
 #include "servo_zero.h"
@@ -165,6 +166,11 @@ int main()
     ck("hot", g.check(0, 500, {500, 0, 0, 65}) == V::Hot);
     ck("stays hot", g.check(50, 500, {500, 0, 0, 56}) == V::Hot);
     ck("cooled down", g.check(100, 500, {500, 0, 0, 54}) == V::Ok);
+
+    const card::Sector table = card::partitionTable(104960000, 0);
+    ck("card: identifier never empty", card::number32(&table[440]) != 0);
+    ck("card: type FAT32", table[450] == 0x0C && table[466] == 0 && table[510] == 0x55 && table[511] == 0xAA);
+    ck("card: from 1 MB to the end", card::number32(&table[454]) == 2048 && card::number32(&table[458]) == 104960000 - 2048);
     printf("%d failed\n", bad);
     return bad;
 }

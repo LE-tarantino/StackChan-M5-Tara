@@ -46,6 +46,8 @@ bool board_is_battery_charging();
 bool board_is_on_battery();  // no cable; false until the first reading
 void board_set_backlight_brightness(uint8_t brightness, bool permanent = false);
 void board_set_awake(bool awake);  // somebody talks to the assistant or not, decides about saving energy
+void board_card_power(bool on);  // supply of the memory card
+void board_camera_reset(bool on);
 void board_power_off();
 
 }  // namespace hal_bridge

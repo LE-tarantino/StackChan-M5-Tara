@@ -58,7 +58,7 @@ int main()
           "limits are allowed");
     for (const char* wrong : {R"({"tilt":4})", R"({"tilt":86})", R"({"turn":-129})", R"({"turn":"5"})", R"({"dark":1})", R"({"dim_after":3})",
                               R"({"dim_after":6000})", R"({"off_after":-2})", R"({"model":"x"})", R"({"model":""})", R"({"voice":"x"})",
-                              R"({"search":"x"})", R"({"hidden":16})", R"({"language":6})", R"({"bright":0})", R"({"listen":1e99})", R"({"listen":4.5})"}) {
+                              R"({"search":"x"})", R"({"hidden":32})", R"({"language":6})", R"({"cam_delay":31})", R"({"cam_light":-3})", R"({"cam_effect":4})", R"({"cam_sound":1})", R"({"bright":0})", R"({"listen":1e99})", R"({"listen":4.5})"}) {
         Config x;
         check(!apply(wrong, x), std::string("rejected: ") + wrong);
     }

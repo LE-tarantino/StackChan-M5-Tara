@@ -1,9 +1,9 @@
 # StackChan M5 Tara: User guide
 
-Firmware 1.23.0 · 2026-12-27
+Firmware 1.30.0 · 2026-12-28
 
 **Contents:** [At a glance](#at-a-glance) · [First-time setup](#first-time-setup) · [Everyday operation](#everyday-operation) · [AI assistant](#ai-assistant) ·
-[3D printer](#3d-printer) · [Home Assistant](#home-assistant) · [Messages](#messages) · [Settings](#settings) ·
+[Home Assistant](#home-assistant) · [3D printer](#3d-printer) · [Camera](#camera) · [Messages](#messages) · [Settings](#settings) ·
 [LED and sound signals](#led-and-sound-signals) · [Security, troubleshooting and links](#security-troubleshooting-and-links) ·
 [Technical details](#technical-details)
 
@@ -11,15 +11,15 @@ Firmware 1.23.0 · 2026-12-27
 
 StackChan M5 Tara is a custom firmware for the
 [M5Stack StackChan (K151)](https://docs.m5stack.com/en/products/sku/K151). It turns the robot into a voice assistant
-with ChatGPT, a 3D print monitor, a remote control for Home Assistant and a message display.
+with ChatGPT, a 3D print monitor, a remote control for Home Assistant, a camera and a message display.
 
-| AI assistant | 3D printer | Home Assistant | Messages | Settings |
-|---|---|---|---|---|
-| Face | Current job | Favourites | By time or sender | Apps |
-| Conversation | Nozzles and case | A page per room | One message | Interface |
-| | Filaments | All rooms | Delete all | Connections |
-| | Actions | | | Sensors |
-| | | | | System |
+| AI assistant | Home Assistant | 3D printer | Camera | Messages | Settings |
+|---|---|---|---|---|---|
+| Face | Favourites | Current job | Live view | By time or sender | Apps |
+| Conversation | A page per room | Nozzles and case | Effect and brightness | One message | Interface |
+| | All rooms | Filaments | Photos | Delete all | Connections |
+| | | Actions | | | Sensors |
+| | | | | | System |
 
 The screenshots in this guide were rendered on a PC from the real screens of the firmware and contain invented example
 data.
@@ -84,7 +84,8 @@ Without a stored network, the Wi-Fi page opens by itself after the phrase.
 
 1. Tap your network. **Search** looks again, **Enter another network** lets you type a hidden name.
 2. Type the password and tap **Connect**.
-3. Wait for “Connected”. Then swipe in from the top or bottom edge and tap the house to reach the main menu.
+3. Wait for “Connected”. On a new device, the page with the QR code for the next step then opens by itself. Later, swipe
+   in from the top or bottom edge and tap the house to reach the main menu.
 
 ![Connecting to Wi-Fi: network list, password, symbols, connected](images/guide/02_wifi.png)
 
@@ -97,7 +98,7 @@ the key with the × deletes one character.
 Long keys are entered on a web page that the StackChan itself provides. The page also has almost all other settings, so
 you can set up the whole device from a phone or PC.
 
-1. On the StackChan open Settings, System, **Set up with your phone**. The same page also opens from the settings of the
+1. On a new device this page is already open. Otherwise, on the StackChan open Settings, System, **Set up with your phone**. The same page also opens from the settings of the
    AI assistant, the printer and Home Assistant.
 2. Scan the QR code with a phone in the same Wi-Fi, or type the address below the code into a browser. The page ends
    after 10 minutes without saving.
@@ -116,7 +117,7 @@ Three things work only on the StackChan itself: choosing a Wi-Fi network, changi
 and restarting, turning off or erasing. All other settings are explained with their app or under Settings. The tables
 below show what you need to get started.
 
-![Setup page on the phone with its five areas, the four tabs under Apps, and the buttons Save and Save and finish](images/guide/04_page.png)
+![Setup page on the phone with its five areas, the tabs under Apps, and the buttons Save and Save and finish](images/guide/04_page.png)
 
 #### AI tab
 
@@ -138,7 +139,7 @@ below show what you need to get started.
 |---|---|
 | Address | For example `http://homeassistant.local`. Without a port, 8123 is used, or 443 with `https://`. See “Your own ports” below. |
 | Access token | A long-lived access token. Create it in Home Assistant in your [user profile, Security](https://www.home-assistant.io/docs/authentication/). A separate user without administrator rights is enough. |
-| Load devices from Home Assistant | Fetches all devices, grouped by room. Tick what you want on the StackChan, 72 at most. |
+| Load devices from Home Assistant | Fetches all devices, grouped by room. Tick what you want on the StackChan, 100 at most. |
 | Select all lights, covers and locks | Ticks all of these at once |
 | Search | Filters the list by name, identifier or room |
 | Remove all | Empties the selection. This takes effect only when you save. |
@@ -177,11 +178,12 @@ transferred without encryption inside your Wi-Fi, so use it only in a network yo
 
 ### Main menu
 
-Swipe left or right to move through the five apps. The menu runs in a circle, and the dots show where you are. Tap
-anywhere on a tile to open the app. A violet number on Messages counts unread messages. You can hide apps you do not
-use, see “Settings every app has”.
+Swipe left or right to move through the apps: AI assistant, Home Assistant, 3D print monitor, camera, messages and
+settings. The camera appears once you turn it on and a readable memory card is in the StackChan. The menu runs in a
+circle, and the dots show where you are. Tap anywhere on a tile to open the app. A violet number on Messages counts
+unread messages. You can hide apps you do not use, see “Settings every app has”.
 
-![The five tiles of the main menu and one tile in the light design](images/guide/05_menu.png)
+![The tiles of the main menu and one tile in the light design](images/guide/05_menu.png)
 
 ### Gestures and controls that work everywhere
 
@@ -401,6 +403,101 @@ next sentence. This way no web page or message can switch anything in your home.
 | Enter | Opens the QR page to enter a new key |
 | Delete | Removes the key after a confirmation |
 
+## Home Assistant
+
+The app shows and switches the devices you selected, up to 100. Names, rooms and floors come from Home Assistant each
+time it connects, so you change them there under
+[Settings, Areas, labels & zones](https://www.home-assistant.io/docs/organizing/areas/).
+
+![Favourites, a room, all rooms, a room from the list, dimmer, garage door and rejected token](images/guide/12_home.png)
+
+### Pages
+
+Each page has up to six tiles, and you can choose larger ones for each page. Swipe left or right to move through the pages. The StackChan suggests them in this order:
+
+| Page | What it shows |
+|---|---|
+| Favourites | One device you can switch from every room, then a second one if there is space |
+| One page per room | The devices of the room, on several pages if there are more than six |
+| All rooms | A list of all rooms, sorted by floor, with the number of devices that are on and the temperature, if there is a sensor. Tap a room to see all its devices. |
+
+With six devices or fewer, a single page shows them all. If there would be more than 12 pages, each room gets only one,
+and the remaining devices are in the list. Devices without a room are under “No room”.
+
+### Switching devices
+
+This works the same on the tiles and in the list of a room. Violet means on.
+
+| Device | Tap | What it shows |
+|---|---|---|
+| Light, switch, fan, humidifier, media player, input boolean, automation | Turns it on or off | on, off, or the brightness in percent |
+| Dimmable light, long press | Opens the dimmer | The slider sets 1 to 100 % at once. Tap the number to type it. **The arrow** closes it. |
+| Blind or other cover | Opens or closes it | open, closed |
+| Garage door, gate, door | Shows “Tap again”. Only a second tap within 3 seconds moves it. | open, closed |
+| Scene, script, button | Runs it | run |
+| Sensors, locks and everything else | Nothing, display only | The value, or for example locked, detected, clear |
+
+“unavailable” means that Home Assistant itself cannot reach the device.
+
+### Design your own Home Assistant pages
+
+Open the setup page on your phone or PC, choose the Home Assistant tab and tap **Design the Home Assistant pages**.
+
+![Dragging the blinds into an empty field of a Home Assistant page, next to it the seven layouts](images/setup_home.png)
+
+- **Find a device:** type part of its name, room or identifier into the search field above the list. Several words
+  narrow it down.
+- **Choose the layout of the page:** tap one of the small pictures. Larger tiles show larger icons and texts.
+
+  | Tiles | Arrangement |
+  |---|---|
+  | 1 | Fills the page |
+  | 2 | Side by side, or one above the other |
+  | 3 | A tall one and two small ones, with the tall one on the left or on the right |
+  | 4 | Two rows of two |
+  | 6 | Three rows of two, the usual layout |
+
+  If the page has more devices than the new layout has tiles, the setup page names those that would leave the page and asks
+  first. They stay selected and are still in the list of all rooms.
+
+  ![Pages with one, two, three and four tiles](images/guide/24_home_layouts.png)
+
+- **Fill a field:** drag a device from the list into one of the fields, or tap the device first and then the field.
+  Drag a field out of the picture to empty it.
+- **Choose an icon:** tap a field that has a device and pick one of 68 icons. It appears on the left of the
+  tile, or above the name on larger ones, in white while the device is on. Without an icon the tile stays as it was.
+- **Change the caption:** tap a field that has a device and enter a text of your own, up to 30 characters. It replaces
+  the name on this tile only. Lists and the AI assistant keep the name from Home Assistant. Empty the field to get the
+  name back.
+- **Arrange the pages:** insert pages, remove them and drag them to another place, up to 12.
+- **Heading:** give each page a heading of its own.
+- **All rooms:** this page always shows all rooms with their devices, so it has no fields.
+- **Changed your mind?** **Restore the suggestion** brings back the automatic pages.
+
+### Notices
+
+| Notice | What to do |
+|---|---|
+| Home Assistant is not set up yet | **Open settings**, then enter address and token on your phone |
+| No devices selected yet | Load and tick devices on the setup page |
+| Connecting ... | Wait a moment |
+| Home Assistant not reachable | Check the address and port, the Wi-Fi and whether Home Assistant is running |
+| Home Assistant rejects the token | Create a new token and enter it |
+
+### Settings: Apps, Home Assistant
+
+| Setting | What it does |
+|---|---|
+| Address | Shows the address. A tap opens the QR page to change it. Without a port, 8123 is used, or 443 with `https://`. |
+| Key | Opens the page for the access token |
+| Devices | Shows how many are selected. A tap opens the QR page to change the selection. |
+| Show the app, Display | See “Settings every app has” |
+
+The key page has four entries. **Stored** shows the last four characters, **Test** checks the token and answers valid,
+rejected or no connection, **Enter** opens the QR page, and **Delete** removes the token after a confirmation.
+
+![Home Assistant settings and access token page](images/guide/13_home_settings.png)
+
 ## 3D printer
 
 The app shows and controls any 3D printer that runs Klipper with [Moonraker](https://moonraker.readthedocs.io/), its
@@ -542,91 +639,72 @@ you also turn on “Move to base position”, the head moves there when a print 
 
 ![Settings of the 3D print monitor and the number pad for the address](images/guide/11_printer_settings.png)
 
-## Home Assistant
+## Camera
 
-The app shows and switches the devices you selected, up to 72. Names, rooms and floors come from Home Assistant each
-time it connects, so you change them there under
-[Settings, Areas, labels & zones](https://www.home-assistant.io/docs/organizing/areas/).
+The app shows the live picture of the camera in the head, takes photos and stores them on a memory card. It is hidden at
+first. Turn it on under Settings, Apps, Camera, **Show the app**. This works only with a readable memory card in the
+StackChan, see “System: Storage”.
 
-![Favourites, a room, all rooms, a room from the list, dimmer, garage door and rejected token](images/guide/12_home.png)
+Without a readable card the camera is missing in the main menu, and it comes back when you put a card in. If you take the
+card out while the app is open, the camera stops and the app shows a notice. In the settings the camera stays, with a note
+that the card is missing.
 
-### Pages
+![Live view, countdown, effect and brightness, a photo and the question before deleting](images/guide/22_camera.png)
 
-Each page has up to six tiles. Swipe left or right to move through the pages. The StackChan suggests them in this order:
+### Taking photos
 
-| Page | What it shows |
+| What you do | What happens |
 |---|---|
-| Favourites | One device you can switch from every room, then a second one if there is space |
-| One page per room | The devices of the room, on several pages if there are more than six |
-| All rooms | A list of all rooms, sorted by floor, with the number of devices that are on and the temperature, if there is a sensor. Tap a room to see all its devices. |
+| Tap the display | Takes a photo at once, with the sound of a shutter |
+| Stroke the head | Starts the countdown of the self-timer. The number of seconds left is on the display. |
+| Tap the display during the countdown | Cancels it. A touch of the head does the same. |
 
-With six devices or fewer, a single page shows them all. If there would be more than 12 pages, each room gets only one,
-and the remaining devices are in the list. Devices without a room are under “No room”.
+You can choose other triggers in the settings. A hint shows for a few seconds after opening which ones apply. After a
+photo, the picture stays until it is stored, and a notice tells you whether that worked.
 
-### Switching devices
+The live picture is mirrored, as you know it from the selfie camera of a phone. The stored photo is not mirrored, so writing
+in it can be read.
 
-This works the same on the tiles and in the list of a room. Violet means on.
+### Aiming
 
-| Device | Tap | What it shows |
-|---|---|---|
-| Light, switch, fan, humidifier, media player, input boolean, automation | Turns it on or off | on, off, or the brightness in percent |
-| Dimmable light, long press | Opens the dimmer | The slider sets 1 to 100 % at once. Tap the number to type it. **The arrow** closes it. |
-| Blind or other cover | Opens or closes it | open, closed |
-| Garage door, gate, door | Shows “Tap again”. Only a second tap within 3 seconds moves it. | open, closed |
-| Scene, script, button | Runs it | run |
-| Sensors, locks and everything else | Nothing, display only | The value, or for example locked, detected, clear |
+The two keys at the top left raise and lower the head by 5° with each tap. The head stays within 5° to 85°. During the
+countdown, while a photo is stored and while the bar for the effects is open, they are hidden.
 
-“unavailable” means that Home Assistant itself cannot reach the device.
+### Effect and brightness
 
-### Design your own Home Assistant pages
+Tap the key with the sliders at the top right. Choose the effect Normal, Black and white, Sepia or Negative, and make the
+picture brighter or darker in two steps. The live picture shows it at once, and the photo is stored that way. A tap on the
+picture closes the bar again, and the gear leads to all settings of the camera.
 
-Open the setup page on your phone or PC, choose the Home Assistant tab and tap **Design the Home Assistant pages**.
+### Looking at photos
 
-![Dragging the blinds into an empty field of a Home Assistant page whose tiles have icons](images/setup_home.png)
+Tap the key with the picture at the bottom right. The newest photo comes first. Swipe or use the arrows for the others,
+**Delete** removes the photo shown after a confirmation, and the arrow at the top leads back to the live picture.
 
-- **Find a device:** type part of its name, room or identifier into the search field above the list. Several words
-  narrow it down.
-- **Fill a field:** drag a device from the list into one of the six fields, or tap the device first and then the field.
-  Drag a field out of the picture to empty it.
-- **Choose an icon:** tap a field that has a device and pick one of 68 icons. It appears on the left of the tile, in
-  white while the device is on. Without an icon the tile stays as it was.
-- **Change the caption:** tap a field that has a device and enter a text of your own, up to 30 characters. It replaces
-  the name on this tile only. Lists and the AI assistant keep the name from Home Assistant. Empty the field to get the
-  name back.
-- **Arrange the pages:** insert pages, remove them and drag them to another place, up to 12.
-- **Heading:** give each page a heading of its own.
-- **All rooms:** this page always shows all rooms with their devices, so it has no fields.
-- **Changed your mind?** **Restore the suggestion** brings back the automatic pages.
+Photos are JPEG files with 640 x 480 pixels, the full size of the sensor. They are in the folder `StackChan/Camera` of the
+card, are named by date and time and are **not encrypted**, so you can open them on a PC. JPEG files from elsewhere appear,
+too, if you put them there and their names have at most 39 characters.
 
-### Notices
-
-| Notice | What to do |
-|---|---|
-| Home Assistant is not set up yet | **Open settings**, then enter address and token on your phone |
-| No devices selected yet | Load and tick devices on the setup page |
-| Connecting ... | Wait a moment |
-| Home Assistant not reachable | Check the address and port, the Wi-Fi and whether Home Assistant is running |
-| Home Assistant rejects the token | Create a new token and enter it |
-
-### Settings: Apps, Home Assistant
+### Settings: Apps, Camera
 
 | Setting | What it does |
 |---|---|
-| Address | Shows the address. A tap opens the QR page to change it. Without a port, 8123 is used, or 443 with `https://`. |
-| Key | Opens the page for the access token |
-| Devices | Shows how many are selected. A tap opens the QR page to change the selection. |
+| Photo at once with | Tap on display (preset) or tap on head |
+| Self-timer with | Stroking head (preset) or tap on display. The display is only offered while the photo at once belongs to the head. |
+| Delay | Seconds of the self-timer, 1 to 30 |
+| Shutter sound | On or off. It is as loud as the system sounds. |
+| Effect, Brightness | The same values as in the live view |
 | Show the app, Display | See “Settings every app has” |
 
-The key page has four entries. **Stored** shows the last four characters, **Test** checks the token and answers valid,
-rejected or no connection, **Enter** opens the QR page, and **Delete** removes the token after a confirmation.
+![Settings of the camera](images/guide/23_camera_settings.png)
 
-![Home Assistant settings and access token page](images/guide/13_home_settings.png)
+The camera is switched off when you leave the app, when the display turns off and when there is no card.
 
 ## Messages
 
-The app collects up to 12 messages. They come from other devices in your Wi-Fi, for example Home Assistant, from
-finished prints and from reminders of the AI assistant. Messages survive a restart, but not switching off. When a
-thirteenth arrives, the oldest is dropped.
+The app collects up to 100 messages. They come from other devices in your Wi-Fi, for example Home Assistant, from
+finished prints and from reminders of the AI assistant. Messages are stored encrypted and are still there after switching
+off. When there are more than 100, the oldest is dropped.
 
 ### Pages
 
@@ -649,9 +727,25 @@ thirteenth arrives, the oldest is dropped.
 | Sound on new message | One soft tone per new message |
 | Volume | Volume of this tone, 10 to 100 %, independent of the system sounds |
 | LEDs for messages | Violet light for new messages, pulsing in the main menu while something is unread |
+| On the memory card | Off by default. Keeps the messages on the memory card instead of in the device, see below |
 | Show the app, Display | See “Settings every app has”. “Move to base position” here also applies to each new message. |
 
 ![Message settings](images/guide/15_messages_settings.png)
+
+#### Messages on the memory card
+
+- **Turning it on** moves the messages of the device to the card. Those already on the card stay, and both lists become one.
+- **Turning it off** empties the list, and from then on the device stores new messages itself. What is on the card stays there
+  and comes back when you turn it on again.
+- **Taking the card out** is allowed. Meanwhile the device keeps new messages, and moves them when the card is back.
+
+The messages on the card are encrypted, and the key is only in your StackChan:
+
+| What happens | Messages on the card |
+|---|---|
+| You change the phrase | Still readable |
+| You forgot the phrase and erase the data, choose “Erase all data”, or do a new installation | No longer readable, by nobody |
+| You put the card into another StackChan | Not readable there. It starts a file of its own and leaves the other one alone. |
 
 To receive messages, you enter nothing on the StackChan. Only the sending device needs its address and key.
 
@@ -709,28 +803,30 @@ The transfer is not encrypted. Do not open port 8080 to the internet.
 ## Settings
 
 The settings have five areas, and each area is a list of pages. Swipe up or down if a list is longer than the display.
-The four pages under Apps are explained with their app above, the rest follows here. Every change is saved at once,
+The five pages under Apps are explained with their app above, the rest follows here. Every change is saved at once,
 except the base position (**Save**), the date and time (**OK**) and text you type.
 
 | Area | Page | What is there |
 |---|---|---|
 | Apps | In every app | Show the app, dim, turn off, move to base position |
 | Apps | AI assistant | Model, search, voice, volume, microphone, spoken language, wake word and sensitivity, OpenAI key, idle movement |
-| Apps | 3D print monitor | Address, face and sound, phone setup (QR), pages and icons (QR) |
 | Apps | Home Assistant | Address (QR), key, devices (QR), pages and icons (QR) |
-| Apps | Messages | Receive messages, sound, volume, LEDs |
+| Apps | 3D print monitor | Address, face and sound, phone setup (QR), pages and icons (QR) |
+| Apps | Camera | Triggers, delay, shutter sound, effect, brightness |
+| Apps | Messages | Receive messages, sound, volume, LEDs, memory card |
 | Interface | Display | Dark design, brightness, dimmed, dim after, turn off after, base position |
 | Interface | Language | Deutsch, English, Français, Español, Português (PT), Português (BR) |
 | Interface | Time | From the internet, time server (QR), time zone, set date and time |
 | Interface | System sounds | On or off, volume |
 | Connections | Wi-Fi | Networks found, search, enter another network |
 | Connections | Bluetooth, NFC | Coming later |
-| Sensors | Camera, proximity sensor | Coming later |
+| Sensors | Proximity sensor | Coming later |
 | System | Security | Ask when turned on, change phrase |
+| System | Storage | Space in the device and on the memory card, format the card, folders (QR) |
 | System | Reset | Turn off, restart, erase all data |
+| System | Calibrate servos | Zero positions of the motors |
 | System | Version | Installed version, licences |
 | System | Set up with your phone | QR code, all settings in the browser |
-| System | Calibrate servos | Zero positions of the motors |
 
 “QR” means that you enter the value on your phone, on the page behind the QR code.
 
@@ -742,12 +838,11 @@ that depends on a switch appears only while that switch is on. Its value is kept
 
 ### Settings every app has
 
-The first row and the group “Display” at the end are the same in the AI assistant, the 3D print monitor, Home Assistant
-and Messages.
+The first row and the group “Display” at the end are the same in every app.
 
 | Setting | What it does | Default |
 |---|---|---|
-| Show the app | Off: the app no longer appears in the main menu. Its other settings are hidden, but kept. | On |
+| Show the app | Off: the app no longer appears in the main menu. Its other settings are hidden, but kept. | On, for the camera off |
 | Dim when inactive | Off: the display never dims in this app | On, in the AI assistant off |
 | Turn off when inactive | Off: the display never goes dark in this app | On, in the AI assistant off |
 | Move to base position | The head moves to the base position when you open the app | Off, in the AI assistant on |
@@ -812,7 +907,7 @@ Portugal (PT) or in Brazil (BR). The spoken language of the AI assistant follows
 
 The voice of the AI assistant and the message sound are not affected. They have their own settings.
 
-![Pages of the Connections and System areas](images/guide/18_system.png)
+![Pages of the Connections and System areas, storage has a chapter of its own below](images/guide/18_system.png)
 
 ### Connections: Wi-Fi
 
@@ -826,7 +921,7 @@ Only 2.4 GHz networks work, because the hardware supports no others.
 
 ### Bluetooth, NFC and Sensors
 
-Bluetooth and NFC under Connections, and Camera and Proximity sensor under Sensors, are only prepared. They have no
+Bluetooth and NFC under Connections and the proximity sensor under Sensors are only prepared. They have no
 function yet and stay switched off.
 
 ### System: Security
@@ -836,13 +931,34 @@ function yet and stay switched off.
 | Ask when turned on | On: the phrase is needed after switching on. Off: the device unlocks itself, and the key then lies in its memory. |
 | Change phrase | Enter the current phrase, then the new one twice |
 
+### System: Storage
+
+![Space in the device and on the memory card, and the question before formatting](images/guide/21_storage.png)
+
+| Part | What it shows |
+|---|---|
+| Apps in the device | Size, used and free space of the area in which the device keeps the settings of the apps and the messages |
+| Memory card | Size, used and free space, or why it cannot be used |
+| Format the card | After a confirmation, erases **everything** on the card and sets it up for the StackChan |
+
+The setup page in the browser shows the same under System, Storage, and in addition:
+
+- what each app keeps in the device, for example the number of Home Assistant devices, with its size in KB
+- all folders of the card with the number of files, photos or messages in them and their size in KB. The names of the files
+  are not shown.
+
+The memory card (microSD) goes into the slot of the StackChan. It needs the file system FAT32. Cards with more than 32
+GB usually come with exFAT, which the StackChan cannot read: format them on this page. Every app has a folder of its own
+in `StackChan`, and your other files on the card are not touched. A card formatted here can also be read by a PC. While
+the AI assistant is open, the card is not used.
+
 ### System: Reset
 
 | Entry | What it does |
 |---|---|
 | Turn off | Switches the device off after a confirmation. Turn it on again with the power button. |
 | Restart | Restarts after a confirmation. Messages survive, and a running print continues as normal. |
-| Erase all data | After a confirmation, deletes Wi-Fi, keys, addresses and devices. You then set a new phrase. |
+| Erase all data | After a confirmation, deletes Wi-Fi, keys, addresses, devices and messages. You then set a new phrase. The files on the memory card stay, but the messages there can no longer be read. |
 
 ### System: Version
 
@@ -893,6 +1009,7 @@ Only one sound plays at a time. The last column shows what happens when signals 
 | Ready | success tone | The AI assistant has started | once | omitted after an error |
 | Reminder | notification tone | AI assistant: a reminder is due | once | waits for running speech |
 | New message | one soft tone | In every app, if “Sound on new message” is on | once, even for several at a time | waits for other sounds and the end of a conversation, omitted if already read |
+| Shutter | short double click | The camera takes a photo, if “Shutter sound” is on | once | omitted if a sound is playing |
 | Print finished | three rising tones | A print ends, with the printer app open and “Face and sound on print end” on | once | omitted if a sound is playing |
 | Print error | two low falling tones | A print fails, with the printer app open and “Face and sound on print end” on | once | omitted if a sound is playing |
 | Battery | soft double ping | Battery below 10 %, no cable | every 2 minutes until the cable is plugged in or from 12 % | lowest priority, waits for everything else |
@@ -906,8 +1023,9 @@ Messages settings.
 
 | Data | Protection |
 |---|---|
-| Wi-Fi names and passwords, keys, addresses, device list, your own pages | Encrypted with a key that depends on your phrase |
+| Wi-Fi names and passwords, keys, addresses, device list, your own pages, messages, also on the memory card | Encrypted with a key that depends on your phrase |
 | Language, design, brightness, times, sounds, wake word, movement, base position, message switches | Not encrypted, because the lock screen partly needs them |
+| Photos on the memory card | Not encrypted. Whoever has the card can look at them. |
 | Setup page and incoming messages | Not encrypted on the way, so use them only in your own Wi-Fi |
 | What you say to the AI assistant | Sent to OpenAI during a conversation. While waiting for the wake word, nothing is transmitted. |
 
@@ -930,6 +1048,9 @@ Messages settings.
 | The head is crooked | Calibrate the servos under Settings, System |
 | “The motors do not answer” | Switch the device off and on again. If it stays like that, the motors have no power or are defective |
 | The printer app shows wrong values or lacks some | Open Design the printer pages on the setup page and put the right values into the fields |
+| The memory card is not readable | Format it under Settings, System, Storage. This erases it. |
+| The camera is missing in the menu, cannot be turned on, or shows a notice about the card | Put in a memory card and look under Settings, System, Storage whether it is readable |
+| “Photo not stored” | The card is full or was taken out |
 | No message arrives | Check that **Receive messages** is on, that the Messages app is visible, and that the sending device uses the address and key from the setup page |
 | No sound | Check System sounds, the message volume and the volume of the voice |
 
@@ -946,6 +1067,10 @@ extension:
 3. Click the flame symbol (Build, Flash and Monitor).
 4. If the PC does not find the device, hold the reset button for about 3 seconds until the green light appears, let go,
    and flash again. Then press reset briefly.
+
+The step from 1.23.0 or older to 1.30.0 moves the settings of Home Assistant, the printer and the messages to a new area of
+the memory, once and by itself. If you go back to an older version later, these settings are missing there, see the
+[flashing guide](FLASHING.md#going-back-to-an-older-version).
 
 For an update, never use **Erase Flash** or **Flash Full Image**, and leave **Erase all** switched off. They delete Wi-Fi,
 all settings and the zero position of the motors. The normal way keeps them. If you want to start from scratch, that is
@@ -976,13 +1101,15 @@ everyday use. Paths refer to the [source code](https://github.com/LE-tarantino/S
 
 ### Encryption
 
-Wi-Fi names and passwords, keys, addresses and the device list are stored with AES-256-GCM. Nothing is burned into the
+Wi-Fi names and passwords, keys, addresses, the device list and messages are stored with AES-256-GCM. Nothing is burned into the
 chip.
 
 - **Key:** PBKDF2-HMAC-SHA256 turns the phrase and a random salt into a key, which wraps the random data key. The device
   sets the number of rounds so that one attempt takes about three seconds on it. Only the salt, the number of rounds and
   the wrapped data key are stored, never the phrase or its hash.
 - **Unlock automatically:** the data key then lies openly in the memory.
+- **Memory card:** the file with the messages is encrypted with the same data key and carries a mark of that key in its
+  name. So every StackChan finds its own file and never overwrites a foreign one.
 - **Restarts:** when the device changes between the menu and the AI assistant, the data key passes through the RTC
   memory and is deleted there at once.
 
@@ -1038,13 +1165,26 @@ Your own pages are stored encrypted, up to 1400 characters and only if they diff
 
 ### Storage of Home Assistant devices and icons
 
-- **Devices:** only the identifiers of the chosen devices are stored. At most 72 fit, because the settings share 16 KB
-  with Wi-Fi and the motors, and a change needs room for the old and the new version. If saving fails, the old values
-  stay.
-- **Your own pages:** numbers of devices and icons, your headings and captions, up to 1400 characters. The format is in
+- **Devices:** only the identifiers of the chosen devices are stored. The limit of 100 comes from the working memory,
+  not from the flash. If saving fails, the old values stay.
+- **Your own pages:** numbers of devices and icons, layouts, your headings and captions, up to 6000 characters. The format is in
   `main/tara/home/home_pages.h`.
 - **Icons:** the list is in `main/tara/tools/choice_icons.json`, and `gen_icons.py` creates the pictures from it. Add
   new icons only at the end, because the position is what is stored.
+
+### Areas of the flash
+
+Home Assistant, printer, messages and camera keep their settings in the partition `apps`, 256 KB behind the areas of the
+factory firmware. Wi-Fi, phrase, motors, the assistant with its key and the general settings stay in `nvs`. If a new
+installation finds data of an earlier one in `apps`, it deletes them.
+
+### Memory card and camera
+
+- **Card:** `main/tara/device/card.cpp`, FAT32 over SPI, on the same bus as the display. One task does all work on the card.
+  Formatting creates one partition from 1 MB to the end of the card, as Windows does.
+- **Camera:** `main/tara/camera`, sensor GC0308 with the driver esp32-camera. Effects are calculated by the firmware, the
+  brightness is the target of the automatic exposure. About 8 pictures per second.
+- **Shutter sound:** calculated by the device, see `shutterSound()` in `main/tara/device/tone.cpp`.
 
 ### Messages in the code
 
@@ -1074,7 +1214,8 @@ certificates again.
 - The first build downloads about 650 MB of libraries to `managed_components` and takes much longer than the later ones.
 - Your own `sdkconfig` does not follow later changes in `sdkconfig.defaults`. If you changed nothing in it, delete it
   after an update and build again.
-- `partitions.csv` is the one of the factory firmware and has to stay like that.
+- `partitions.csv` is the one of the factory firmware with the area `apps` added at the end. The other areas have to stay
+  as they are.
 
 ### Tests
 
@@ -1092,7 +1233,7 @@ ctest --test-dir build/tests --output-on-failure
 | `assistant` | A conversation against a simulated server: interruptions, lost connections, internet search, confirmation |
 | `printer` | Recognising printers, with the simulated answers |
 | `storage`, `hashes` | Encrypted storage, data of older versions, SHA-256 and PBKDF2 |
-| `leds_servo_battery`, `notes`, `faces`, `head_gesture`, `device_list` | LED colours, battery, motor protection, zero positions, messages, faces, tapping and stroking, large homes in Home Assistant |
+| `leds_servo_battery`, `notes`, `picture`, `faces`, `head_gesture`, `device_list` | LED colours, battery, motor protection, zero positions, messages in the device and on the card, effects and names of photos, faces, tapping and stroking, large homes in Home Assistant |
 | `setup_settings` | Values and limits of the settings that come from the setup page |
 | `setup_page/setup_page_test.js` | The setup page in a browser, needs Node.js with Playwright |
 
@@ -1102,7 +1243,7 @@ ctest --test-dir build/tests --output-on-failure
 
 | Folder | Content |
 |---|---|
-| `main/tara` | The application: menu, printer, Home Assistant, messages, settings, ChatGPT (`ai`), sound and wake word (`audio`), connections (`net`), encryption |
+| `main/tara` | The application: menu, printer, Home Assistant, messages, camera, settings, ChatGPT (`ai`), sound and wake word (`audio`), connections (`net`), encryption |
 | `main/hal`, `main/stackchan` | Device, face and movement, from the factory firmware 1.6.2, trimmed |
 | `components` | Bundled libraries |
 

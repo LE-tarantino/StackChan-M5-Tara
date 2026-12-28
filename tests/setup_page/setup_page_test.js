@@ -23,7 +23,8 @@ const TEXTS = Object.fromEntries([...source("core/texts.def").matchAll(/^X\((\w+
 const LABELS = [...source("device/setup_settings.cpp").match(/#define LABELS\(X\)([^]*?)\n\n/)[1].matchAll(/X\((\w+)\)/g)].map(m => m[1]);
 const SET = {
   model: "gpt-a", search: "gpt-b", voice: "marin", volume: 60, mic: 1, mic_by: 0, listen: 5, spoken: -1, wake: 0, wake_level: 1, idle: 2, no_dim: 1, no_off: 1, to_base: 1,
-  reactions: true, dim_after: 75, off_after: 300, receive: true, by_sender: false, tone: true, note_volume: 70, leds: true,
+  reactions: true, dim_after: 75, off_after: 300, receive: true, by_sender: false, tone: true, note_volume: 70, leds: true, on_card: false,
+  cam_by: 0, cam_timer: 0, cam_delay: 10, cam_sound: true, cam_effect: 0, cam_light: 0,
   move: false, dark: true, bright: 75, dim: 20, turn: 0, tilt: 10, base_menu: false, ntp: true, zone: "Europe/Berlin",
   sounds: true, sound_volume: 70, hidden: 0, servers: "ntp.example,time.example,third.example", day: "2026-03-04", time: "05:06",
 };
@@ -76,6 +77,7 @@ async function run(browser, language) {
   };
   const posts = [];
   let error = null, dropped = [];
+  const memory = { apps: [258048, 21504], content: [[1, "printers", 1, 700], [2, "devices", 12, 4300], [3, "notes", 0, 90], [4, "", 0, 120]], card: "none" }, folders = { list: [["StackChan", 0, "files", 3, 153600], ["Messages", 1, "notes", 1, 5120], ["Camera", 1, "photos", 2, 148480], ["Urlaub <b>", 0, "files", 1234, 3221225472, true]] };
   const server = http.createServer((request, response) => {
     let body = "";
     request.on("data", part => body += part).on("end", () => {
@@ -84,6 +86,13 @@ async function run(browser, language) {
         response.statusCode = error ? 400 : 200;
         if (!error) Object.assign(stored, posts.at(-1).set, { clock: undefined });
         response.end(JSON.stringify(error ? { error } : { dropped, day: stored.day, time: stored.time, ...(stored.receive && !(stored.hidden & 8) ? { notify: DATA.notify, notify_key: DATA.notify_key } : {}) }));
+      } else if (request.url == "/123456/storage/format") {
+        Object.assign(memory, { card: "formatting", space: undefined, posted: request.method });
+        response.end(JSON.stringify(memory));
+      } else if (request.url == "/123456/storage") {
+        response.end(JSON.stringify(memory));
+      } else if (request.url == "/123456/storage/folders") {
+        response.end(JSON.stringify(folders));
       } else if (request.url == "/123456/entities") {
         response.end(JSON.stringify(ENTITIES));
       } else if (request.url == "/123456/printer") {
@@ -113,7 +122,7 @@ async function run(browser, language) {
   check("the keys themselves are not on the page", await page.inputValue("#ha_token") == "");
 
   const tabs = () => page.locator("section:not([hidden])").evaluateAll(l => l.map(e => e.id).join());
-  check("one tab at a time, the assistant first", await tabs() == "ai_box" && await count("[role=tab]:not([hidden])") == 4 && await count("#menu button") == 5);
+  check("one tab at a time, the assistant first", await tabs() == "ai_box" && await count("[role=tab]:not([hidden])") == 5 && await count("#menu button") == 5);
   // The dot is set after the event
   const dots = async () => {
     await page.evaluate(() => new Promise(done => setTimeout(done, 20)));
@@ -241,10 +250,10 @@ async function run(browser, language) {
   if (process.env.SHOTS) await page.locator("#home_box").screenshot({ path: path.join(process.env.SHOTS, `home_${language}.png`) });
   const tileIcons = () => page.evaluate(() => [...ha.pages[ha.open].icons]);
   await click(tile(4));
-  check("no icon at first", await page.locator("#ha_edit [aria-pressed=true]").getAttribute("class") == "none" && await tile(4).locator("svg").count() == 0);
+  check("no icon at first", await page.locator("#ha_edit .icons [aria-pressed=true]").getAttribute("class") == "none" && await tile(4).locator("svg").count() == 0);
   await click(page.locator("#ha_edit .icons button"), 12);
   check("an icon for a tile", (await tileIcons())[4] == 12 && await tile(4).locator("svg").count() == 1
-    && await page.locator("#ha_edit [aria-pressed=true]").count() == 1);
+    && await page.locator("#ha_edit .icons [aria-pressed=true]").count() == 1);
   if (process.env.SHOTS) await page.locator("#home_box").screenshot({ path: path.join(process.env.SHOTS, `home_icons_${language}.png`) });
   const captions = () => page.evaluate(() => [...ha.pages[ha.open].captions]);
   const original = await page.getAttribute("#ha_caption", "placeholder");
@@ -253,11 +262,11 @@ async function run(browser, language) {
   if (process.env.SHOTS) await page.locator("#home_box").screenshot({ path: path.join(process.env.SHOTS, `home_caption_${language}.png`) });
   await drag(tile(4), tile(5));
   check("the caption moves with its device", (await captions())[5] == 'Desk "left"' && !(await captions())[4]);
-  check("it is sent with its device", await page.evaluate(() => { const v = homeChoice()[ha.open][6]; return Array.isArray(v) && v[0] % 100 > 0 && v[1] == 'Desk "left"' }));
+  check("it is sent with its device", await page.evaluate(() => { const v = homeChoice()[ha.open][6]; return Array.isArray(v) && v[0] % 1000 > 0 && v[1] == 'Desk "left"' }));
   await page.fill("#ha_caption", " ");
   check("an empty caption brings back the name", (await tile(5).textContent()).startsWith(await page.getAttribute("#ha_caption", "placeholder")));
   check("the icon moves with its device", (await tileIcons())[5] == 12 && !(await tileIcons())[4]);
-  check("it is sent with the number of the device", await page.evaluate(() => homeChoice()[ha.open][6] == 1200 + sorted().findIndex(d => d.id == ha.pages[ha.open].fields[5]) + 1));
+  check("it is sent with the number of the device", await page.evaluate(() => homeChoice()[ha.open][6] == 12000 + sorted().findIndex(d => d.id == ha.pages[ha.open].fields[5]) + 1));
   await drag(tile(4), tile(5));
   await click(page.locator("#ha_edit .icons button"), 0);
   await click(tile(4));
@@ -272,6 +281,30 @@ async function run(browser, language) {
   await page.fill("#filter_ha", "");
   await page.locator("#ha_pages select").selectOption("empty");
   check("an empty page is inserted", (await homeSlots()).every(x => !x) && await tile(0).textContent() == "+");
+  // Layouts of a page, in the order of the keys: 1, 2, 2, 3, 3, 4 and 6 tiles
+  const layout = async i => { await click(page.locator("#ha_edit .layouts button"), i); };
+  const lost = () => page.locator("#layout_lost li").count();
+  await layout(3);
+  check("a page with three tiles", (await homeSlots()).length == 3 && await page.locator("#ha_edit .layouts [aria-pressed=true]").count() == 1);
+  await drag(device(0), tile(0));
+  await drag(device(1), tile(2));
+  await click(page.locator("#ha_edit .icons button"), 5);
+  if (process.env.SHOTS) await page.locator("#home_box").screenshot({ path: path.join(process.env.SHOTS, `home_layout_${language}.png`) });
+  await layout(1);
+  check("a device moves to a free tile with its icon", !await page.isVisible("#ask_layout") && JSON.stringify(await homeSlots()) == JSON.stringify([ids[0], ids[1]])
+    && (await tileIcons())[1] == 5);
+  await layout(0);
+  check("asked before a device leaves the page", await page.isVisible("#ask_layout") && await lost() == 1 && (await homeSlots()).length == 2);
+  if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `ask_layout_${language}.png`) });
+  await page.locator("#ask_layout button").nth(1).click();
+  check("cancelled: nothing changes", (await homeSlots()).length == 2);
+  await layout(0);
+  await page.locator("#ask_layout button").nth(0).click();
+  await page.waitForFunction(() => ha.pages[ha.open].fields.length == 1);
+  check("confirmed: only the first one stays", JSON.stringify(await homeSlots()) == JSON.stringify([ids[0]])
+    && await page.evaluate(id => devices.some(d => d.id == id) && JSON.stringify(homeChoice()[ha.open]) == JSON.stringify([["", 1], sorted().findIndex(d => d.id == ha.pages[ha.open].fields[0]) + 1]), ids[1]));
+  await layout(6);
+  check("back to six tiles", (await homeSlots()).length == 6 && await page.evaluate(() => homeChoice()[ha.open][0] === ""));
   await click(page.locator("#ha_drop"));
   await drag(page.locator("#ha_pages button").last(), page.locator("#ha_pages button").first());
   check("the list is dragged to the front", (await homeTitles()).startsWith(all + "|Mine|"));
@@ -504,6 +537,25 @@ async function run(browser, language) {
   check("no volume without a tone", !await page.isVisible("#set_note_volume") && await page.isVisible("#set_leds"));
   await page.click("#set_tone input");
   check("the values were kept", await page.evaluate(() => changes().hidden === 0 && Object.keys(changes()).length == 1));
+  await page.click("#tab_camera");
+  await page.selectOption("#set_cam_timer select", "1");
+  await page.selectOption("#set_cam_by select", "1");
+  check("the display is only one of the triggers", await page.inputValue("#set_cam_timer select") == "0"
+    && await count("#set_cam_timer option[value='1']:disabled") == 1);
+  await page.selectOption("#set_cam_effect select", "2");
+  await page.selectOption("#set_cam_light select", "-1");
+  await page.fill("#set_cam_delay input", "30");
+  error = "camera";
+  await put(async () => {});
+  check("no camera without a card", await text("#msg") == await page.evaluate(() => L.cameraNeedsCard) && await tabs() == "camera_box");
+  error = null;
+  const { cam_by, cam_timer, cam_delay, cam_effect, cam_light } = (await put(async () => {})).set;
+  check("settings of the camera", [cam_by, cam_timer, cam_delay, cam_effect, cam_light].join() == "1,,30,2,-1");
+  await page.click("#set_app4 input");
+  check("a hidden camera needs a card", await page.locator("#camera_box > :visible").count() == 1 && await page.isVisible("#app4_note"));
+  await page.click("#set_app4 input");
+  await page.click("#tab_ai");
+  await page.click("#tab_notes");
   await area(1);
   await page.click("#tab_time");
   check("without the internet there are fields for the clock", await page.isVisible("#set_day") && !await page.isVisible("#set_server0"));
@@ -562,6 +614,48 @@ async function run(browser, language) {
   await page.waitForFunction(() => document.querySelector("#msg").textContent == t.saved);
   check("also with the button that finishes", await page.evaluate(() => document.documentElement.lang) == Object.keys(LANGUAGES)[last]
     && posts.slice(sentBefore).map(p => p.final).join() == "false,true" && posts[sentBefore].set.language == last);
+  // Memory: asked for again and again while the tab is open
+  await page.reload();
+  await page.evaluate(() => openTab("storage"));
+  const shown = selector => page.waitForSelector(selector);
+  await page.click("#tab_storage");
+  await shown("#space_apps progress");
+  check("space for the apps", (await text("#space_apps")).includes("252 KB") && (await text("#space_apps")).includes("21 KB"));
+  check("no card", (await text("#space_card")).includes(TEXTS.cardNone[last]) && !await page.isVisible("#format") && !await page.isVisible("#folders_card"));
+  Object.assign(memory, { card: "ready", space: [31902400512, 1503238553] });
+  await shown("#folders .row");
+  check("a card is noticed", /29[.,]7 GB/.test(await text("#space_card")) && /1[.,]4 GB/.test(await text("#space_card")));
+  check("folders", (await page.locator("#folders .row span").allTextContents()).join("|") == "📁 StackChan|📁 Messages|📁 Camera|📁 Urlaub <b>" &&
+    await page.evaluate(() => { const l = [...document.querySelectorAll("#folders .row span")].map(e => e.getBoundingClientRect().left); return l[1] > l[0] && l[0] == l[3]; }));
+  const plain = async selector => (await page.locator(selector).allTextContents()).map(s => s.replace(/(\d)[\s.,](\d{3})/g, "$1$2").replace(/(\d)[\s.,](\d{3})/g, "$1$2").replace(",", "."));
+  const units = await page.evaluate(() => t.units), inside = await plain("#folders .row small");
+  check("number and size in every folder", inside.join("|") == `3 ${units.files[1]} · 150 KB|1 ${units.notes[0]} · 5 KB|2 ${units.photos[1]} · 145 KB|≥ 1234 ${units.files[1]} · 3145728 KB`);
+  check("what the apps keep in the device", (await plain("#space_apps output")).slice(3).join("|") ==
+    `1 ${units.printers[0]} · 0.7 KB|12 ${units.devices[1]} · 4.2 KB|0 ${units.notes[last == 2 || last == 4 || last == 5 ? 0 : 1]} · 0.1 KB|${await page.evaluate(() => t.onlySet)} · 0.1 KB`);
+  if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `storage_${language}.png`), fullPage: true });
+  await page.click("#format");
+  await page.click("#ask_format button >> nth=1");
+  check("formatting asks first", memory.card == "ready");
+  await page.click("#format");
+  await page.click("#ask_format button >> nth=0");
+  await page.waitForFunction(() => !$("space_card").textContent.includes("GB"));
+  check("then the card is formatted", memory.posted == "POST" && await page.isHidden("#format") && await page.isHidden("#folders_card"));
+  Object.assign(memory, { card: "unreadable", failed: true });
+  await shown("#space_card .error");
+  check("an error and another try", await page.isVisible("#format"));
+  await page.evaluate(() => openTab("notes"));
+  await page.click("#set_on_card input");
+  check("a hint at the switch for the card", (await text("#on_card_note")) == TEXTS.notesCardNote[last]);
+  error = "card";
+  await page.click("#keep");
+  await page.waitForFunction(() => $("msg").textContent == L.notesCardNeeded);
+  check("the messages need a card", await tabs() == "notes_box");
+  error = null;
+  await page.click("#keep");
+  await page.waitForFunction(() => $("msg").textContent == t.kept);
+  await page.click("#set_on_card input");
+  check("what happens when it is switched off", posts.at(-1).set.on_card === true && (await text("#on_card_note")) == TEXTS.askCardOffHint[last]);
+  await page.click("#set_on_card input");
   await page.addStyleTag({ content: "footer button{letter-spacing:1.5px}" });
   check("both buttons fit side by side in a wide font, too", await page.evaluate(() => $("keep").offsetTop == $("save").offsetTop));
   check("both buttons fit side by side", await page.evaluate(() => $("keep").offsetTop == $("save").offsetTop &&

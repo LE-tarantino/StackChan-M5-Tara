@@ -7,15 +7,18 @@
 // Start: either the menu with printer, Home Assistant and settings or the AI assistant. There is always a reboot in
 // between, so that the assistant has memory and Wi-Fi to itself.
 #include <atomic>
+#include <camera/camera_view.h>
 #include <core/config.h>
 #include <core/secrets.h>
 #include <core/stored.h>
 #include <core/texts.h>
+#include <device/card.h>
 #include <device/device.h>
 #include <device/head.h>
 #include <device/leds.h>
 #include <device/note_effects.h>
 #include <device/wlan_store.h>
+#include <esp_log.h>
 #include <esp_system.h>
 #include <hal/hal.h>
 #include <home/home_client.h>
@@ -33,11 +36,12 @@
 #include <ui/menu_view.h>
 #include <ui/overlay.h>
 #include <uitk/short_namespace.hpp>
+#include <utility>
 
 using namespace smooth_ui_toolkit;
 
 // Order as in the menu and in enum App
-enum class Screen { Ai, Printer, Home, Notes, Settings, Menu };  // begins like App
+enum class Screen { Ai, Printer, Home, Notes, Camera, Settings, Menu };  // begins like App
 
 static int appOf(Screen screen)
 {
@@ -72,18 +76,19 @@ static void restartIntoAi()
     GetHAL().reboot();
 }
 
-static void runMenu(bool wifiSetup)
+static void runMenu(bool wifiSetup, bool firstSetup)
 {
     std::unique_ptr<MenuView> menu;
     std::unique_ptr<PrinterView> printer;
     std::unique_ptr<HomeView> home;
     std::unique_ptr<NotesView> notes;
+    std::unique_ptr<CameraView> camera;
     std::unique_ptr<SettingsView> settings;
     std::unique_ptr<Overlay> overlay;
 
     const int warmTarget    = GetHAL().getWarmRebootTarget();
     const bool openSettings = warmTarget == Hal::WARM_SETTINGS;
-    int tile                = std::clamp(warmTarget, 0, 4);
+    int tile                = std::clamp(warmTarget, 0, static_cast<int>(APP_COUNT));
     if (warmTarget >= 0) GetHAL().clearWarmRebootRequest();
 
     // Views only change here in the loop, never in a key event of the old view
@@ -99,6 +104,10 @@ static void runMenu(bool wifiSetup)
             page = target;
             next = Screen::Settings;
         };
+    };
+
+    auto openMenu = [&]() {
+        menu = std::make_unique<MenuView>(lv_screen_active(), tile, [&next](int i) { next = static_cast<Screen>(i); });
     };
 
     while (true) {
@@ -118,6 +127,7 @@ static void runMenu(bool wifiSetup)
             printer.reset();
             home.reset();
             notes.reset();
+            camera.reset();
             settings.reset();
             Screen target = next;
             if (target == Screen::Ai) {
@@ -139,12 +149,15 @@ static void runMenu(bool wifiSetup)
                 case Screen::Notes:
                     notes = std::make_unique<NotesView>(parent, toSettings(Page::Notes));
                     break;
+                case Screen::Camera:
+                    camera = std::make_unique<CameraView>(parent, toSettings(Page::Camera));
+                    break;
                 case Screen::Settings:
-                    settings = std::make_unique<SettingsView>(parent, page);
+                    settings = std::make_unique<SettingsView>(parent, page, std::exchange(firstSetup, false));
                     page     = Page::Main;
                     break;
                 default:
-                    menu = std::make_unique<MenuView>(parent, tile, [&next](int i) { next = static_cast<Screen>(i); });
+                    openMenu();
                     if (configGet().baseInMenu) headToBase();
                     noteLeds = configGet().noteLeds;
                     break;
@@ -156,10 +169,16 @@ static void runMenu(bool wifiSetup)
                 settings ? settings->open(Page::Main) : toSettings(Page::Main)();
             });
         }
+        if (menu && next == Screen::Menu && menu->outdated()) {
+            tile = menu->current();
+            menu.reset();
+            openMenu();
+        }
         if (menu) menu->update();
         if (printer) printer->update();
         if (home) home->update();
         if (notes) notes->update();
+        if (camera) camera->update(standbyOff());
         if (settings) settings->update();
         overlay->update(standbyOff(), printDoneFace());
         reactionsUpdate(printer != nullptr);
@@ -261,6 +280,8 @@ extern "C" void app_main(void)
     ui_hal::on_delay([](uint32_t ms) { GetHAL().delay(ms); });
     ui_hal::on_get_tick([]() { return GetHAL().millis(); });
 
+    // The lines of a crash itself are often lost, because the USB connection ends with it
+    ESP_LOGI("Start", "Reason of the last restart: %d%s", static_cast<int>(esp_reset_reason()), crashed() ? ", an error" : "");
     if (crashed()) leds::error();
 
     configLoad();  // only what the lock screen needs at first
@@ -290,9 +311,12 @@ extern "C" void app_main(void)
 
     const bool wifiSetup = GetHAL().consumeWifiSetupRequest();
 
+    card::begin();
     wlanBegin();
     moonrakerBegin();
     homeBegin();
     notesBegin();
-    runMenu(wifiSetup || !wlanHasSavedNetwork());
+    const Config c     = configGet();
+    const bool nothing = !wlanHasSavedNetwork() && c.openaiKey.empty() && c.printerHost.empty() && c.haUrl.empty();
+    runMenu(wifiSetup || !wlanHasSavedNetwork(), nothing);
 }

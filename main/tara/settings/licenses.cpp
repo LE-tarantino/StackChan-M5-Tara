@@ -139,12 +139,17 @@ static const char* const TEXT_10[] = {
 };
 
 static const char* const TEXT_11[] = {
+    "The TJpgDec module is a free software and there is NO WARRANTY.\n\nNo restriction on use. You can use, modify and redistribute it for personal, non-profit or commercial products UNDER YOUR RESPONSIBILITY.\n\nRedistributions of source code must retain the above copyright notice.",
+    nullptr,
+};
+
+static const char* const TEXT_12[] = {
     "Copyright (c) 2023 Bosch Sensortec GmbH. All rights reserved.\n\nBSD-3-Clause\n\nRedistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.\n\n3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.",
     "THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",
     nullptr,
 };
 
-static const char* const TEXT_12[] = {
+static const char* const TEXT_13[] = {
     "SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007\n\nPREAMBLE The goals of the Open Font License (OFL) are to stimulate worldwide development of collaborative font projects, to support the font creation efforts of academic and linguistic communities, and to provide a free and open framework in which fonts may be shared and improved in partnership with others.\n\nThe OFL allows the licensed fonts to be used, studied, modified and redistributed freely as long as they are not sold by themselves. The fonts, including any derivative works, can be bundled, embedded, redistributed and/or sold with any software provided that any reserved names are not used by derivative works. The fonts and derivatives, however, cannot be released under any other type of license. The requirement for fonts to remain under this license does not apply to any document created using the fonts or their derivatives.",
     "DEFINITIONS \"Font Software\" refers to the set of files released by the Copyright Holder(s) under this license and clearly marked as such. This may include source files, build scripts and documentation.\n\n\"Reserved Font Name\" refers to any names specified as such after the copyright statement(s).\n\n\"Original Version\" refers to the collection of Font Software components as distributed by the Copyright Holder(s).\n\n\"Modified Version\" refers to any derivative made by adding to, deleting, or substituting -- in part or in whole -- any of the components of the Original Version, by changing formats or by porting the Font Software to a new environment.\n\n\"Author\" refers to any designer, engineer, programmer, technical writer or other person who contributed to the Font Software.",
     "PERMISSION & CONDITIONS Permission is hereby granted, free of charge, to any person obtaining a copy of the Font Software, to use, study, copy, merge, embed, modify, redistribute, and sell modified and unmodified copies of the Font Software, subject to the following conditions:\n\n1) Neither the Font Software nor any of its individual components, in Original or Modified Versions, may be sold by itself.\n\n2) Original or Modified Versions of the Font Software may be bundled, redistributed and/or sold with any software, provided that each copy contains the above copyright notice and this license. These can be included either as stand-alone text files, human-readable headers or in the appropriate machine-readable metadata fields within text or binary files as long as those fields can be easily viewed by the user.",
@@ -179,18 +184,22 @@ const License LICENSES[] = {
     {"esp_audio_effects", "1.3.0", "Espressif MIT", "", TEXT_9},
     {"gmf_fft", "1.0.0", "Espressif MIT", "", TEXT_10},
     {"esp_codec_dev", "1.6.2", "Apache-2.0", "Copyright (c) Espressif Systems (Shanghai) CO LTD", TEXT_1},
+    {"esp32-camera", "2.1.9", "Apache-2.0", "Copyright (c) Espressif Systems (Shanghai) CO LTD\nJPEG encoder: Rich Geldreich, public domain", TEXT_1},
+    {"OpenMV (in esp32-camera)", "", "MIT", "Copyright (c) 2013/2014 Ibrahim Abdelkader <i.abdalkader@gmail.com>", TEXT_0},
+    {"esp_jpeg", "1.3.2", "Apache-2.0", "Copyright (c) Espressif Systems (Shanghai) CO LTD", TEXT_1},
+    {"TJpgDec", "", "TJpgDec", "Copyright (C) 2021, ChaN, all right reserved.", TEXT_11},
     {"esp-dsp", "1.8.0", "Apache-2.0", "Copyright (c) Espressif Systems (Shanghai) CO LTD", TEXT_1},
     {"dl_fft", "0.8.1", "MIT", "Copyright (c) Espressif Systems (Shanghai) CO LTD", TEXT_0},
-    {"BMI270 SensorAPI", "", "BSD-3-Clause", "", TEXT_11},
+    {"BMI270 SensorAPI", "", "BSD-3-Clause", "", TEXT_12},
     {"FTServo_Arduino", "", "MIT", "Copyright (c) 2024 ftservo", TEXT_0},
     {"ArduinoJson", "7.4.2", "MIT", "Copyright (c) 2014-2025, Benoit BLANCHON", TEXT_0},
     {"cJSON", "1.7.19", "MIT", "Copyright (c) 2009-2017 Dave Gamble and cJSON contributors", TEXT_0},
     {"mooncake_log", "1.2.4", "MIT", "Copyright (c) 2024 Haidiliao [U+6D77 U+5E95 U+64A9]", TEXT_0},
     {"{fmt}", "11.0.2", "MIT", "Copyright (c) 2012 - present, Victor Zverovich", TEXT_0},
     {"smooth_ui_toolkit", "2.12.0", "MIT", "Copyright (c) 2023 Forairaaaaa", TEXT_0},
-    {"Montserrat", "", "OFL-1.1", "Copyright 2024 The Montserrat.Git Project Authors (https://github.com/JulietaUla/Montserrat.git)", TEXT_12},
-    {"Noto Sans", "", "OFL-1.1", "Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic)", TEXT_12},
-    {"Font Awesome Free", "", "OFL-1.1", "Copyright (c) Fonticons, Inc. (https://fontawesome.com)\nIcons: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/", TEXT_12},
+    {"Montserrat", "", "OFL-1.1", "Copyright 2024 The Montserrat.Git Project Authors (https://github.com/JulietaUla/Montserrat.git)", TEXT_13},
+    {"Noto Sans", "", "OFL-1.1", "Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic)", TEXT_13},
+    {"Font Awesome Free", "", "OFL-1.1", "Copyright (c) Fonticons, Inc. (https://fontawesome.com)\nIcons: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/", TEXT_13},
     {"Material Design Icons", "7.4.47", "Apache-2.0", "Copyright (c) Pictogrammers and contributors (https://pictogrammers.com)", TEXT_1},
     {"xiaozhi-fonts", "2.0.1", "Apache-2.0", "Copyright (c) the xiaozhi-fonts authors, https://github.com/78/noto-fonts", TEXT_1},
 };

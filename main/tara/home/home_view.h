@@ -37,6 +37,7 @@ private:
         std::string caption;        // empty = the name from Home Assistant
         lv_obj_t* icon = nullptr;   // only if one was chosen
         int width      = 142;       // of the texts
+        int size       = 0;         // in STYLES
     };
     std::vector<Tile> tiles_;  // of all pages
     std::string choice_;       // the pages are built for this

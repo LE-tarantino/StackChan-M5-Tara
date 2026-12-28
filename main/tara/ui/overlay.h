@@ -8,6 +8,7 @@
 //  - the pop-up for new messages
 // Everything on lv_layer_top. Calls with the LVGL lock.
 #pragma once
+#include "head_tilt.h"
 #include "kit.h"
 #include "notes/notes.h"
 
@@ -39,13 +40,10 @@ private:
     uint32_t shownAt_ = 0, refreshedAt_ = 0;
     bool hiding_ = false;
     std::function<void()>* target_ = nullptr;  // pressed key, takes effect with the next update()
-    int yaw_ = 0, pitch_ = 0;                  // where the head was last sent to
-    uint32_t movedAt_ = 0;
+    HeadTilt tilt_;
     void show();
     void buildSliders();
     void buildKeys();
-    void tilt(int step);
-    void moveHead();
     void hide(bool animated);
     void refresh();
 

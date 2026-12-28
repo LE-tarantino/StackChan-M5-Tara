@@ -121,7 +121,7 @@ public:
     std::string getTimezone();
 
     /* ------------------------------- Warm Reboot ------------------------------ */
-    static constexpr int WARM_SETTINGS = 5;  // opens the settings, lower values are the page of the main menu
+    static constexpr int WARM_SETTINGS = 6;  // opens the settings, lower values are the page of the main menu
     void requestWarmReboot(int appIndex);
     int getWarmRebootTarget();
     void clearWarmRebootRequest();

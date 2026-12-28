@@ -46,7 +46,7 @@ endfunction()
 # The views, in every combination that matters: language 0 German, 1 English, 2 French, 3 Spanish, 4 and 5 Portuguese
 file(GLOB UI_SOURCES CONFIGURE_DEPENDS "${TARA}/ui/fonts/*.c" "${TARA}/ui/*.c" "${TARA}/ui/*.cpp" "${TARA}/settings/*.cpp"
     "${TARA}/home/home_view.cpp" "${TARA}/home/home_areas.cpp" "${TARA}/home/home_pages.cpp" "${TARA}/notes/notes.cpp" "${TARA}/notes/notes_view.cpp"
-    "${TARA}/printer/*.cpp" "${TARA}/core/clock.cpp" "${TARA}/core/config_common.cpp" "${TARA}/core/texts.cpp")
+    "${TARA}/printer/*.cpp" "${TARA}/camera/camera_view.cpp" "${TARA}/camera/picture.cpp" "${TARA}/core/clock.cpp" "${TARA}/core/config_common.cpp" "${TARA}/core/texts.cpp")
 list(REMOVE_ITEM UI_SOURCES "${TARA}/printer/moonraker.cpp")
 add_program(ui_test ui/ui_test.cpp ${UI_SOURCES})
 target_link_libraries(ui_test PRIVATE lvgl m)
@@ -89,6 +89,10 @@ add_test(NAME printer COMMAND printer_test "${CMAKE_CURRENT_SOURCE_DIR}/printer/
 add_program(setup_settings_test logic/setup_settings_test.cpp "${TARA}/device/setup_settings.cpp"
     "${TARA}/core/config_common.cpp" "${TARA}/core/texts.cpp")
 add_test(NAME setup_settings COMMAND setup_settings_test)
+
+# Effects, sizes and names of the photos
+add_program(picture_test logic/picture_test.cpp "${TARA}/camera/picture.cpp")
+add_test(NAME picture COMMAND picture_test)
 
 add_program(notes_test logic/notes_test.cpp "${TARA}/core/texts.cpp")
 add_test(NAME notes COMMAND notes_test)

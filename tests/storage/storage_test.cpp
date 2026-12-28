@@ -18,6 +18,14 @@ void moonrakerReconfigure()
 void homeReconfigure()
 {
 }
+static bool cardUsed = false;
+void notesUseCard(bool on)
+{
+    cardUsed = on;
+}
+void notesStoreFlush()
+{
+}
 int errors = 0;
 namespace leds {
 void error(uint32_t)
@@ -232,22 +240,22 @@ int main(int argc, char** argv)
               configUpdate([&](Config& c) { c.haDevices = many; }) && configGet().haDevices.size() == HA_MAX_DEVICES);
         configLoad();
         check("devices after a reboot",
-              configGet().haDevices.size() == HA_MAX_DEVICES && configGet().haDevices[71] == many[71]);
-        configUpdate([&](Config& c) { c.haDevices = {"light.x"}; });
+              configGet().haDevices.size() == HA_MAX_DEVICES && configGet().haDevices[99] == many[99]);
+        configUpdate([&](Config& c) { c.haDevices = DeviceIds::List{"light.x"}; });
         configLoad();
         check("fewer devices", configGet().haDevices == std::vector<std::string>{"light.x"});
         configUpdate([&](Config& c) { c.haDevices = many; });
         {
             auto a = nvsData;
-            configUpdate([&](Config& c) { std::swap(c.haDevices[30], c.haDevices[31]); });
+            configUpdate([&](Config& c) { c.printerPort = 81; });
             int d = 0;
             for (auto& [k, v] : nvsData) d += a[k] != v;
-            check("only one part rewritten", d == 1);
+            check("only the entry of one app rewritten", d == 1);
         }
         auto snap = nvsData;
         nvsFail   = 1;
         check("storage full keeps the devices", !configUpdate([](Config& c) {
-                  c.haDevices.clear();
+                  c.haDevices = {};
                   c.printerHost = "x";
               }) && configGet().haDevices.size() == HA_MAX_DEVICES &&
                                                     configGet().printerHost != "x");
@@ -256,8 +264,8 @@ int main(int argc, char** argv)
         configLoad();
         check("pages for Home Assistant", configUpdate([](Config& c) { c.haPages = R"([["geheim",1,72],0])"; }) && !plain("geheim"));
         nvsFail = 1;
-        check("storage full keeps devices and pages together", !configUpdate([](Config& c) {
-                  c.haDevices.pop_back();
+        check("storage full keeps devices and pages together", !configUpdate([&](Config& c) {
+                  c.haDevices = std::vector<std::string>(many.begin(), many.begin() + 5);
                   c.haPages = "[0]";
               }) && configGet().haDevices.size() == HA_MAX_DEVICES && configGet().haPages == R"([["geheim",1,72],0])");
         nvsFail = 0;
@@ -265,28 +273,93 @@ int main(int argc, char** argv)
         check("pages after a reboot", configGet().haPages == R"([["geheim",1,72],0])");
         nvsData = snap;
         configLoad();
-        // Version 1.2: devices in the settings
-        std::string t2;
-        load("config", t2);
-        check("devices no longer in config", t2.find("ha_devices") == std::string::npos);
-        t2.insert(1, "\"ha_devices\":\"[[\\\"light.alt\\\",\\\"Alt\\\"],[\\\"switch.b\\\",\\\"\\\"]]\",");
-        save("config", t2);
-        for (int i = 0; i < 4; i++) nvsData.erase("tara-safe/devices" + std::to_string(i));
-        auto v12 = nvsData;
+        // Up to 1.23.0 everything was in the area of the system
+        const std::string home = "http://alt.example:8123";
+        auto old = [&](bool parts) {
+            nvsData = before;
+            std::erase_if(nvsData, [](auto& x) { return x.first.rfind("apps:tara-safe/", 0) == 0 && x.first != "apps:tara-safe/mark"; });
+            save("config", R"({"pr_host":"10.0.0.5","pr_port":7130,"pr_key":"alt-pr","ha_url":"http://alt.example:8123","ha_token":"alt-ha",)"
+                           R"("oa_model":"gpt-realtime-2","oa_search":"","oa_voice":"cedar","oa_key":"sk-geheim")" +
+                               std::string(parts ? "}" : R"(,"ha_devices":"[[\"light.alt\",\"Alt\"],[\"switch.b\",\"\"]]"})"));
+            save("notes", R"({"key":"alt-nk","tone":false,"mic":2,"ntp":"zeit.example"})");
+            save("printer", R"({"l":"led alt"})");
+            if (parts) {
+                for (int i = 0; i < 3; i++) save(("devices" + std::to_string(i)).c_str(), packEntities({many.begin() + i * 24, many.begin() + i * 24 + 24}));
+                save("home", R"([["Alt",1,3172,[205,"Lampe"]],0])");
+            }
+            i32("tara/note_recv", 1);
+            i32("tara/note_move", 1);
+            i32("tara/reactions", 0);
+        };
+        auto takenOver = [&](bool parts) {
+            const Config c = configGet();
+            const bool devices = parts ? c.haDevices.size() == 72 && c.haDevices[71] == many[71] && c.haPages == R"([["Alt",1,31072,[2005,"Lampe"]],0])"
+                                       : c.haDevices == std::vector<std::string>{"light.alt", "switch.b"};
+            return devices && c.printerHost == "10.0.0.5" && c.printerPort == 7130 && c.printerKey == "alt-pr" && c.haUrl == home && c.haToken == "alt-ha" &&
+                   c.noteKey == "alt-nk" && !c.noteTone && c.noteReceive && c.noteMove && !c.reactions && c.printerChoice == R"({"l":"led alt"})" &&
+                   c.micLevel == 2 && c.timeServers == "zeit.example" && c.openaiKey == "sk-geheim" && c.openaiVoice == "cedar";
+        };
+        auto cleanedUp = [&] {
+            std::string ai, system;
+            load("config", ai);
+            load("notes", system);
+            bool rest = false;
+            for (const char* k : {"tara-safe/home", "tara-safe/printer", "tara-safe/devices0", "tara-safe/devices1", "tara-safe/devices2", "tara/note_recv",
+                                  "tara/note_move", "tara/reactions"}) {
+                rest |= nvsData.count(k) > 0;
+            }
+            return !rest && ai.find("pr_") == std::string::npos && ai.find("ha_") == std::string::npos && system.find("key") == std::string::npos &&
+                   ai.find("sk-geheim") != std::string::npos && system.find("zeit.example") != std::string::npos && nvsData.count("apps:tara-safe/home");
+        };
+        for (const bool parts : {true, false}) {
+            old(parts);
+            configLoad();
+            check(parts ? "moved from 1.23.0" : "moved from 1.2", takenOver(parts) && cleanedUp());
+            configLoad();
+            check("the same after a reboot", takenOver(parts));
+            bool all = true, visible = true;
+            int steps = 0;
+            for (int n = 1; n < 20; n++) {
+                old(parts);
+                errors  = 0;
+                nvsFail = n;
+                configLoad();
+                nvsFail           = 0;
+                const bool failed = !cleanedUp();
+                all &= takenOver(parts);
+                visible &= failed == (errors > 0);
+                steps += failed;
+                auto snap = nvsData;
+                configLoad();  // the next start
+                all &= takenOver(parts) && cleanedUp();
+                nvsData = snap;  // or a change without a restart
+                nvsFail = failed ? 1 : 0;
+                configLoad();
+                nvsFail = 0;
+                all &= configUpdate([](Config& c) { c.printerPort = 99; }) && configUpdate([](Config& c) { c.printerPort = 7130; }) && takenOver(parts) && cleanedUp();
+                configLoad();
+                all &= takenOver(parts);
+            }
+            check("interrupted at any place, nothing is lost", all && steps >= 5);
+            check("and an error is shown", visible);
+        }
+        // 1.23.0 was in use again meanwhile and has new values
+        configUpdate([](Config& c) { c.noteOnCard = true; c.printerHost = "10.0.0.9"; });
+        std::string ai;
+        load("config", ai);
+        save("config", ai.substr(0, ai.size() - 1) + R"(,"pr_host":"10.0.0.7","pr_port":7125,"pr_key":"","ha_url":"","ha_token":""})");
         configLoad();
-        check("taken over from 1.2", configGet().haDevices == std::vector<std::string>{"light.alt", "switch.b"} &&
-                                         nvsData.count("tara-safe/devices0") && !nvsData.count("tara-safe/devices1"));
-        configUpdate([](Config& c) { c.printerPort = 99; });
+        check("what the older version stored counts more", configGet().printerHost == "10.0.0.7" && configGet().printerKey.empty() && configGet().haUrl == home &&
+                                                              configGet().haToken == "alt-ha" && configGet().noteOnCard && cardUsed);
+        // The update without the new partition table
+        old(true);
+        partitionMissing = true;
+        errors           = 0;
         configLoad();
-        check("stays after another change", configGet().haDevices.size() == 2 && configGet().printerPort == 99);
-        nvsData = v12;
-        nvsFail = 1;
-        configLoad();
-        nvsFail = 0;
-        check("taken over only later",
-              configGet().haDevices.size() == 2 && configUpdate([](Config& c) { c.printerPort = 98; }));
-        configLoad();
-        check("nothing lost", configGet().haDevices.size() == 2 && configGet().printerPort == 98);
+        check("reads the old values without the partition", takenOver(true) && errors == 1);
+        check("but cannot change them", !configUpdate([](Config& c) { c.printerPort = 99; }) && configGet().printerPort == 7130);
+        check("the system can still be changed", configUpdate([](Config& c) { c.openaiVoice = "marin"; }));
+        partitionMissing = false;
         nvsData = before;
         configLoad();
     }
@@ -317,6 +390,25 @@ int main(int argc, char** argv)
     check("the old one is no longer valid", !unlock("Mein Phrase 1") && unlock("Neue Phrase 7"));
     configLoad();
     check("data stays", configGet().haToken == "ha-geheim");
+    // Camera: hidden as long as nobody switched it on, also for a device that comes from a version without it
+    check("no camera at first", !configGet().visible(APP_CAMERA) && configGet().visible(APP_NOTES));
+    configUpdate([](Config& c) {
+        c.hiddenApps  = 1 << APP_NOTES;
+        c.cameraShoot = SHOOT_BY_DISPLAY;
+        c.cameraTimer = TIMER_BY_DISPLAY;
+        c.cameraDelay = 99;
+        c.cameraEffect = 2;
+        c.cameraBrightness = -2;
+    });
+    configLoad();
+    {
+        const Config c = configGet();
+        check("settings of the camera", c.visible(APP_CAMERA) && !c.visible(APP_NOTES) && c.cameraShoot == SHOOT_BY_DISPLAY && c.cameraTimer == TIMER_BY_STROKE &&
+                                            c.cameraDelay == CAMERA_DELAY_MAX && c.cameraEffect == 2 && c.cameraBrightness == -2 && c.cameraSound);
+    }
+    configUpdate([](Config& c) { c.hiddenApps = 1 << APP_CAMERA; });
+    configLoad();
+    check("camera hidden again", !configGet().visible(APP_CAMERA) && configGet().visible(APP_NOTES));
     // Handover during a reboot
     shutdownHandler();
     resetReason = ESP_RST_SW;
@@ -339,12 +431,22 @@ int main(int argc, char** argv)
     check("ask again", askAlways() && !nvsData.count("tara-key/auto"));
     begin();
     check("locked", state() == State::Locked);
-    check("erase everything", reset() && state() == State::New);
+    const std::string markBefore = [] { unlock("Neue Phrase 7"); return keyMark(); }();
+    const std::string sealed = seal("messages", "geheim");
+    std::string opened;
+    check("files outside the device", sealed.find("geheim") == std::string::npos && unseal("messages", sealed, opened) && opened == "geheim" &&
+                                          !unseal("other", sealed, opened) && markBefore.size() == 8);
+    save("messages", "x", Area::Apps);
+    check("erase everything", reset() && state() == State::New && !nvsData.count("apps:tara-safe/messages") && !nvsData.count("apps:tara-safe/home"));
     configLoad();
     check("empty", configGet().openaiKey.empty() && !nvsData.count("tara-safe/config") && configGet().dim == 40);
+    str("apps:tara-safe/home", "from an earlier installation");
     check("create anew, automatic", create("Dritte Phrase", false) && !asks());
+    check("foreign data in the area of the apps is deleted", appsUsable() && !stored("home", Area::Apps) && keyMark() != markBefore);
+    check("the old files cannot be read any more", !unseal("messages", sealed, opened));
+    save("home", "{}", Area::Apps);
     begin();
-    check("open", state() == State::Open);
+    check("open", state() == State::Open && stored("home", Area::Apps));
     printf("%d failed\n", bad);
     return bad;
 }

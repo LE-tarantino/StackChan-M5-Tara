@@ -16,12 +16,15 @@
 #include <freertos/task.h>
 #include <mutex>
 #include <nvs.h>
+#include <nvs_flash.h>
 #include <psa/crypto.h>
 
 static const char* TAG = "tara-secrets";
 
 static constexpr const char* KEY_SPACE = "tara-key";
 static constexpr const char* DATA_SPACE = "tara-safe";
+static constexpr const char* APPS       = "apps";  // partition
+static constexpr const char* MARK       = "mark";  // which data key the entries in it belong to
 
 // Layout of an encrypted entry: version (1 byte), nonce (12 bytes), text, tag (16 bytes)
 static constexpr uint8_t VERSION = 1;
@@ -140,10 +143,18 @@ static bool unseal(psa_key_id_t key, std::string_view name, std::string_view sea
 
 /* ------------------------------------ NVS ------------------------------------- */
 
-static bool readBlob(const char* space, const char* key, std::string& value)
+static bool appsReady = false;  // protected by mutex
+
+static esp_err_t openSpace(const char* space, nvs_open_mode_t mode, secrets::Area area, nvs_handle_t* nvs)
+{
+    if (area == secrets::Area::System) return nvs_open(space, mode, nvs);
+    return appsReady ? nvs_open_from_partition(APPS, space, mode, nvs) : ESP_FAIL;
+}
+
+static bool readBlob(const char* space, const char* key, std::string& value, secrets::Area area = secrets::Area::System)
 {
     nvs_handle_t nvs;
-    if (nvs_open(space, NVS_READONLY, &nvs) != ESP_OK) return false;
+    if (openSpace(space, NVS_READONLY, area, &nvs) != ESP_OK) return false;
     size_t size = 0;
     bool ok     = nvs_get_blob(nvs, key, nullptr, &size) == ESP_OK && size > 0;
     if (ok) {
@@ -156,16 +167,55 @@ static bool readBlob(const char* space, const char* key, std::string& value)
 
 // value empty = delete. In the namespace of the keys the old value also disappears from the flash: otherwise a key
 // wrapped with the old phrase or once stored openly could still be read out.
-static bool writeBlob(const char* space, const char* key, std::string_view value)
+static bool writeBlob(const char* space, const char* key, std::string_view value, secrets::Area area = secrets::Area::System)
 {
     nvs_handle_t nvs;
-    if (nvs_open(space, space == KEY_SPACE ? NVS_READWRITE_PURGE : NVS_READWRITE, &nvs) != ESP_OK) return false;
+    if (openSpace(space, space == KEY_SPACE ? NVS_READWRITE_PURGE : NVS_READWRITE, area, &nvs) != ESP_OK) return false;
     esp_err_t err = value.empty() ? nvs_erase_key(nvs, key) : nvs_set_blob(nvs, key, value.data(), value.size());
     if (value.empty() && err == ESP_ERR_NVS_NOT_FOUND) err = ESP_OK;
     if (err == ESP_OK) err = nvs_commit(nvs);
     if (err != ESP_OK) ESP_LOGE(TAG, "%s nicht gespeichert: %s", key, esp_err_to_name(err));
     nvs_close(nvs);
     return err == ESP_OK;
+}
+
+// Empties the area of the apps
+static bool clearApps()
+{
+    if (appsReady) nvs_flash_deinit_partition(APPS);
+    appsReady = false;
+    if (nvs_flash_erase_partition(APPS) != ESP_OK || nvs_flash_init_partition(APPS) != ESP_OK) return false;
+    appsReady = true;
+    return true;
+}
+
+static std::string markOf(const Digest& key)
+{
+    // Hashed with a prefix, so that it is not the beginning of the check value in the handover
+    const Digest d = sha256("StackChan mark" + std::string(view(key)));
+    char mark[9];
+    snprintf(mark, sizeof(mark), "%02x%02x%02x%02x", d[0], d[1], d[2], d[3]);
+    return mark;
+}
+
+// The area may still hold data of an earlier setup, for example if a new installation did not erase the whole flash, or
+// anything at all if the partition is new
+static void openApps(const Digest& key)
+{
+    if (!appsReady) {
+        const esp_err_t err = nvs_flash_init_partition(APPS);
+        if (err == ESP_ERR_NOT_FOUND) {
+            ESP_LOGE(TAG, "The partition for the apps is missing, the partition table has to be flashed too");
+            return;
+        }
+        appsReady = err == ESP_OK;
+        if (!appsReady && !clearApps()) return;
+    }
+    const std::string mark = markOf(key);
+    std::string found;
+    if (readBlob(DATA_SPACE, MARK, found, secrets::Area::Apps) && found == mark) return;
+    // Without the mark everything would be deleted again at the next start, so rather store nothing
+    if (clearApps() && !writeBlob(DATA_SPACE, MARK, mark, secrets::Area::Apps)) appsReady = false;
 }
 
 /* ---------------------------------- Sequence ---------------------------------- */
@@ -237,7 +287,8 @@ static bool use(const Digest& key)
     if (dataKeyId != PSA_KEY_ID_NULL) psa_destroy_key(dataKeyId);
     dataKeyId = id;
     dataKey   = key;
-    current   = secrets::State::Open;
+    openApps(key);
+    current = secrets::State::Open;
     return true;
 }
 
@@ -330,6 +381,7 @@ bool reset()
     std::lock_guard<std::mutex> lock(mutex);
     wipe(KEY_SPACE);
     wipe(DATA_SPACE);
+    if (appsReady) clearApps();
     if (dataKeyId != PSA_KEY_ID_NULL) psa_destroy_key(dataKeyId);
     dataKeyId = PSA_KEY_ID_NULL;
     clear(dataKey);
@@ -338,22 +390,70 @@ bool reset()
     return !readWrap(wrap);
 }
 
-Load load(const char* name, std::string& text)
+Load load(const char* name, std::string& text, Area area)
 {
     std::lock_guard<std::mutex> lock(mutex);
     std::string sealed;
-    if (!readBlob(DATA_SPACE, name, sealed)) return Load::Missing;
-    if (current == State::Open && unseal(dataKeyId, name, sealed, text)) return Load::Ok;
+    if (!readBlob(DATA_SPACE, name, sealed, area)) return Load::Missing;
+    if (current == State::Open && ::unseal(dataKeyId, name, sealed, text)) return Load::Ok;
     ESP_LOGE(TAG, "%s lässt sich nicht entschlüsseln", name);
     return Load::Unreadable;
 }
 
-bool save(const char* name, const std::string& text)
+bool save(const char* name, const std::string& text, Area area)
 {
     std::lock_guard<std::mutex> lock(mutex);
     if (current != State::Open) return false;
-    const std::string sealed = seal(dataKeyId, name, text);
-    return !sealed.empty() && writeBlob(DATA_SPACE, name, sealed);
+    const std::string sealed = ::seal(dataKeyId, name, text);
+    return !sealed.empty() && writeBlob(DATA_SPACE, name, sealed, area);
+}
+
+bool erase(const char* name, Area area)
+{
+    std::lock_guard<std::mutex> lock(mutex);
+    return current == State::Open && writeBlob(DATA_SPACE, name, {}, area);
+}
+
+bool stored(const char* name, Area area)
+{
+    std::lock_guard<std::mutex> lock(mutex);
+    std::string sealed;
+    return readBlob(DATA_SPACE, name, sealed, area);
+}
+
+size_t size(const char* name, Area area)
+{
+    std::lock_guard<std::mutex> lock(mutex);
+    nvs_handle_t nvs;
+    if (openSpace(DATA_SPACE, NVS_READONLY, area, &nvs) != ESP_OK) return 0;
+    size_t bytes = 0;
+    if (nvs_get_blob(nvs, name, nullptr, &bytes) != ESP_OK) bytes = 0;
+    nvs_close(nvs);
+    return bytes;
+}
+
+bool appsUsable()
+{
+    std::lock_guard<std::mutex> lock(mutex);
+    return current == State::Open && appsReady;
+}
+
+std::string seal(const char* name, const std::string& text)
+{
+    std::lock_guard<std::mutex> lock(mutex);
+    return current == State::Open ? ::seal(dataKeyId, name, text) : std::string();
+}
+
+bool unseal(const char* name, const std::string& sealed, std::string& text)
+{
+    std::lock_guard<std::mutex> lock(mutex);
+    return current == State::Open && ::unseal(dataKeyId, name, sealed, text);
+}
+
+std::string keyMark()
+{
+    std::lock_guard<std::mutex> lock(mutex);
+    return current == State::Open ? markOf(dataKey) : std::string();
 }
 
 void wipe(const char* space)

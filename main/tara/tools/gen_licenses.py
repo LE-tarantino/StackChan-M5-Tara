@@ -144,6 +144,12 @@ ENTRIES = [
     ("esp_audio_effects", lock("espressif/esp_audio_effects"), *whole("Espressif MIT", MC / "espressif__esp_audio_effects/LICENSE")),
     ("gmf_fft", lock("espressif/gmf_fft"), *whole("Espressif MIT", MC / "espressif__gmf_fft/LICENSE")),
     ("esp_codec_dev", lock("espressif/esp_codec_dev"), *apache("esp_codec_dev")),
+    ("esp32-camera", lock("espressif/esp32-camera"), "Apache-2.0", ESPRESSIF + "\nJPEG encoder: Rich Geldreich, public domain", APACHE),
+    ("OpenMV (in esp32-camera)", "", "MIT", "Copyright (c) 2013/2014 Ibrahim Abdelkader <i.abdalkader@gmail.com>", MIT),
+    ("esp_jpeg", lock("espressif/esp_jpeg"), *apache("esp_jpeg")),
+    ("TJpgDec", "", "TJpgDec", "Copyright (C) 2021, ChaN, all right reserved.",
+     "The TJpgDec module is a free software and there is NO WARRANTY.\n\nNo restriction on use. You can use, modify and redistribute it for "
+     "personal, non-profit or commercial products UNDER YOUR RESPONSIBILITY.\n\nRedistributions of source code must retain the above copyright notice."),
     ("esp-dsp", lock("espressif/esp-dsp"), *apache("esp-dsp")),
     ("dl_fft", lock("espressif/dl_fft"), "MIT", ESPRESSIF, MIT),
     ("BMI270 SensorAPI", "", *whole("BSD-3-Clause", ROOT / "main/hal/drivers/bmi270/BMI270_SensorAPI/LICENSE")),

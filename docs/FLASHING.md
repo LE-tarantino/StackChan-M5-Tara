@@ -9,7 +9,7 @@ only.
 | | Update | New installation |
 |---|---|---|
 | File | `StackChan-M5-Tara-<version>.zip` with five files | `StackChan-M5-Tara-<version>-new-installation.bin` |
-| Wi-Fi, keys and settings | Kept | Erased |
+| Wi-Fi, keys and settings | Kept | Erased. Messages on a memory card can no longer be read |
 | Zero positions of the servos | Kept | Erased, you calibrate them at the first start |
 | "Erase all" | Must stay **off** | Allowed |
 | Right for | A newer version, and coming from the factory firmware | Starting from scratch, or when the memory was already erased |
@@ -73,6 +73,13 @@ The StackChan restarts by itself afterwards. If not, press reset briefly.
 The head stays still until you have calibrated the servos. Choose the language, slowly turn the head by hand until the
 display is vertical and faces the front (not up), centred between the feet, and tap "Position is right". The
 [user guide](USER_GUIDE.md#2-language-and-motors) shows the steps.
+
+## Going back to an older version
+
+Since version 1.30.0, the settings of Home Assistant, the printer and the messages are in an area of the memory that older
+versions do not know. If you install 1.23.0 or older again, these settings are missing there, and you enter them again. Wi-Fi,
+phrase, OpenAI key and the zero positions of the servos are kept. If you come back to 1.30.0 later, it finds its own
+settings again, as long as nothing was erased. What you entered in the older version meanwhile counts more.
 
 ## If it does not work
 

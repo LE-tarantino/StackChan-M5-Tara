@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "notes.h"
+#include "core/big_json.h"
 #include <ArduinoJson.h>
 #include <algorithm>
 #include <cctype>
@@ -16,11 +17,21 @@
 
 static std::mutex mutex;  // protects everything below
 static std::vector<Note> notes;  // oldest first
-static unsigned nextId = 1, generation = 1;
+// Messages from an earlier run get smaller numbers than those that arrive now, only the latter pop up
+static unsigned oldId = 1, nextId = 1000000, generation = 1;
 static bool restored = false;
 static bool toneDue  = false;
 
-// Copy in RTC memory. It survives a reboot and disappears when the power is off.
+static bool onCard = false;
+struct Place {
+    bool known       = false;  // read
+    unsigned version = 0;      // generation that is stored there, 0 = none
+};
+static Place places[2];
+// Hashes of what was deleted and may still be stored somewhere
+static std::vector<uint32_t> gone;
+
+// Copy of the newest ones in RTC memory. It survives a reboot and disappears when the power is off.
 struct Kept {
     uint32_t magic, size, sum;
     char data[4096];
@@ -106,28 +117,79 @@ bool parseNotes(const std::string& body, std::vector<Note>& out)
 
 /* ----------------------------------- List ----------------------------------- */
 
+static uint32_t identity(const Note& n)
+{
+    std::string all = std::to_string(n.time);
+    for (const BigText* part : {&n.title, &n.text, &n.sender}) all.append(1, '\0').append(*part);
+    return hash(all.data(), all.size());
+}
+
+static std::string toJson(const Note& note)
+{
+    JsonDocument doc(bigJson());
+    JsonArray n = doc.to<JsonArray>();
+    n.add(note.time);
+    n.add(note.title.c_str());
+    n.add(note.text.c_str());
+    n.add(note.unread);
+    n.add(static_cast<int>(note.kind));
+    n.add(note.sender.c_str());
+    std::string text;
+    serializeJson(doc, text);
+    return text;
+}
+
+static std::vector<Note> fromList(JsonArrayConst list)
+{
+    std::vector<Note> found;
+    for (JsonArrayConst n : list) {
+        found.push_back({.id = oldId++, .time = n[0], .title = n[1] | "", .text = n[2] | "", .sender = n[5] | "", .unread = n[3],
+                         .kind = static_cast<NoteKind>(n[4] | 0)});
+    }
+    return found;
+}
+
 // All with mutex
+
+// The newest messages that fit into max bytes, and what was deleted
+static std::string listJson(size_t max, bool withGone)
+{
+    std::string end = "]";
+    if (withGone && !gone.empty()) {
+        end += ",\"d\":[";
+        for (uint32_t h : gone) end += std::to_string(h) + ",";
+        end.back() = ']';
+    }
+    end += "}";
+    std::string list;
+    for (auto n = notes.rbegin(); n != notes.rend(); ++n) {
+        const std::string one = toJson(*n);
+        if (6 + list.size() + one.size() + 1 + end.size() > max) break;
+        list = list.empty() ? one : one + "," + list;
+    }
+    return "{\"n\":[" + list + end;
+}
+
+static void addGone(uint32_t h)
+{
+    if (std::find(gone.begin(), gone.end(), h) != gone.end()) return;
+    gone.push_back(h);
+    if (gone.size() > NOTES_MAX) gone.erase(gone.begin());
+}
+
+static void keepForRestart()
+{
+    const std::string text = listJson(sizeof(kept.data), true);
+    memcpy(kept.data, text.data(), text.size());
+    kept.size  = text.size();
+    kept.sum   = hash(kept.data, kept.size);
+    kept.magic = MAGIC;
+}
+
 static void keep()
 {
     generation++;
-    for (size_t skip = 0; skip <= notes.size(); skip++) {
-        JsonDocument doc;
-        JsonArray list = doc["n"].to<JsonArray>();
-        for (size_t i = skip; i < notes.size(); i++) {
-            JsonArray n = list.add<JsonArray>();
-            n.add(notes[i].time);
-            n.add(notes[i].title);
-            n.add(notes[i].text);
-            n.add(notes[i].unread);
-            n.add(static_cast<int>(notes[i].kind));
-            n.add(notes[i].sender);
-        }
-        if (measureJson(doc) >= sizeof(kept.data)) continue;  // then without the oldest one
-        kept.size  = serializeJson(doc, kept.data, sizeof(kept.data));
-        kept.sum   = hash(kept.data, kept.size);
-        kept.magic = MAGIC;
-        return;
-    }
+    keepForRestart();
 }
 
 static void restore()
@@ -135,11 +197,24 @@ static void restore()
     if (restored) return;
     restored = true;
     if (kept.magic != MAGIC || kept.size > sizeof(kept.data) || kept.sum != hash(kept.data, kept.size)) return;
-    JsonDocument doc;
+    JsonDocument doc(bigJson());
     if (deserializeJson(doc, static_cast<const char*>(kept.data), kept.size)) return;
-    for (JsonArrayConst n : doc["n"].as<JsonArrayConst>()) {
-        notes.push_back({.id = nextId++, .time = n[0], .title = n[1] | "", .text = n[2] | "", .sender = n[5] | "", .unread = n[3],
-                         .kind = static_cast<NoteKind>(n[4] | 0)});
+    notes = fromList(doc["n"]);
+    for (JsonVariantConst h : doc["d"].as<JsonArrayConst>()) addGone(h);
+}
+
+// Before a message is removed on purpose
+static void forget(const Note& n)
+{
+    addGone(identity(n));
+}
+
+// The oldest ones give way, an unconfirmed finished print stays if possible
+static void limit()
+{
+    while (notes.size() > NOTES_MAX) {
+        auto old = std::find_if(notes.begin(), notes.end() - 1, [](const Note& n) { return !n.unread || n.kind != NoteKind::PrintDone; });
+        notes.erase(old == notes.end() - 1 ? notes.begin() : old);
     }
 }
 
@@ -155,11 +230,7 @@ bool notesAdd(Note note)
     note.id = nextId++;
     if (note.tone && note.unread && note.kind == NoteKind::Message) toneDue = true;
     notes.push_back(std::move(note));
-    if (notes.size() > NOTES_MAX) {
-        // The oldest one gives way, an unconfirmed finished print stays if possible
-        auto old = std::find_if(notes.begin(), notes.end() - 1, [](const Note& n) { return !n.unread || n.kind != NoteKind::PrintDone; });
-        notes.erase(old == notes.end() - 1 ? notes.begin() : old);
-    }
+    limit();
     keep();
     return true;
 }
@@ -264,13 +335,122 @@ void notesPrintSeen()
 void notesDelete(unsigned id)
 {
     std::lock_guard<std::mutex> lock(mutex);
-    if (std::erase_if(notes, [id](const Note& n) { return n.id == id; })) keep();
+    const auto found = std::find_if(notes.begin(), notes.end(), [id](const Note& n) { return n.id == id; });
+    if (found == notes.end()) return;
+    forget(*found);
+    notes.erase(found);
+    keep();
 }
 
 void notesClear()
 {
     std::lock_guard<std::mutex> lock(mutex);
+    restore();
+    if (notes.empty()) return;
+    for (const Note& n : notes) forget(n);
     notes.clear();
-    memset(&kept, 0, sizeof(kept));
-    generation++;
+    keep();
+}
+
+/* ---------------------------------- Storage ---------------------------------- */
+
+static Place& at(NotesPlace place)
+{
+    return places[static_cast<int>(place)];
+}
+
+// Only a place that may be the only one needs to know what is still to be deleted elsewhere
+static std::string stored(NotesPlace place)
+{
+    return listJson(SIZE_MAX, place == NotesPlace::Device && onCard);
+}
+
+static void upToDate(NotesPlace place)
+{
+    at(place).version = generation;
+    if (gone.empty() || (onCard && place == NotesPlace::Device)) return;  // the card still has them
+    gone.clear();
+    keepForRestart();
+}
+
+bool notesOnCard()
+{
+    std::lock_guard<std::mutex> lock(mutex);
+    return onCard;
+}
+
+void notesUseCard(bool on)
+{
+    std::lock_guard<std::mutex> lock(mutex);
+    if (on == onCard) return;
+    restore();
+    onCard               = on;
+    at(NotesPlace::Card) = {};
+    if (on) return;
+    notes.clear();
+    gone.clear();
+    // Whatever is in the device is replaced without reading it
+    at(NotesPlace::Device) = {.known = true};
+    keep();
+}
+
+bool notesKnown(NotesPlace place)
+{
+    std::lock_guard<std::mutex> lock(mutex);
+    return at(place).known;
+}
+
+void notesCardGone()
+{
+    std::lock_guard<std::mutex> lock(mutex);
+    at(NotesPlace::Card) = {};
+}
+
+void notesRead(NotesPlace place, const std::string& text)
+{
+    std::lock_guard<std::mutex> lock(mutex);
+    if (at(place).known || (place == NotesPlace::Card && !onCard)) return;
+    restore();
+    JsonDocument doc(bigJson());
+    std::vector<Note> added;
+    if (!text.empty() && !deserializeJson(doc, text)) {
+        added = fromList(doc["n"]);
+        for (JsonVariantConst h : doc["d"].as<JsonArrayConst>()) addGone(h);
+    }
+    // What is in memory is newer: read, deleted, no longer a finished print
+    std::vector<uint32_t> known = gone;
+    for (const Note& n : notes) known.push_back(identity(n));
+    std::erase_if(added, [&known](const Note& n) { return std::find(known.begin(), known.end(), identity(n)) != known.end(); });
+    if (!added.empty()) {
+        // Of the same second, the stored ones are older
+        notes.insert(notes.begin(), std::make_move_iterator(added.begin()), std::make_move_iterator(added.end()));
+        std::stable_sort(notes.begin(), notes.end(), [](const Note& a, const Note& b) { return a.time < b.time; });
+        limit();
+        keep();
+    }
+    at(place).known = true;
+    if (stored(place) == text) upToDate(place);
+}
+
+bool notesPending(NotesPlace place, std::string& text, unsigned& version)
+{
+    std::lock_guard<std::mutex> lock(mutex);
+    if (!at(place).known || at(place).version == generation || (place == NotesPlace::Card && !onCard)) return false;
+    text    = stored(place);
+    version = generation;
+    return true;
+}
+
+void notesSaved(NotesPlace place, unsigned version)
+{
+    std::lock_guard<std::mutex> lock(mutex);
+    if (!at(place).known) return;
+    at(place).version = version;
+    if (version == generation) upToDate(place);  // otherwise there is more to come
+}
+
+void notesRemoved(NotesPlace place)
+{
+    std::lock_guard<std::mutex> lock(mutex);
+    at(place) = {.known = true};
 }

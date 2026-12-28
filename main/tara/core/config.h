@@ -4,11 +4,12 @@
 // Settings of the application. Access only through configGet()/configUpdate(), both are thread-safe.
 #pragma once
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
-// More does not reliably fit into the small settings memory (NVS, 16 KB for everything)
-constexpr size_t HA_MAX_DEVICES = 72;
+// Every device takes up scarce internal memory several times, here, in the connection and in the view
+constexpr size_t HA_MAX_DEVICES = 100;
 
 // Wake word, recognized by WakeNet
 enum WakeChoice { WAKE_COMPUTER, WAKE_STACKCHAN, WAKE_OFF, WAKE_COUNT };
@@ -35,15 +36,46 @@ constexpr int HEAD_YAW_MAX = 1280, HEAD_PITCH_MIN = 50, HEAD_PITCH_MAX = 850;
 // Straight ahead and slightly up, default for the base position
 constexpr int HEAD_RESET_YAW = 0, HEAD_RESET_PITCH = 100;
 
-// Apps in the main menu, in this order. The settings follow, they cannot be hidden.
-enum App { APP_AI, APP_PRINTER, APP_HOME, APP_NOTES, APP_COUNT };
+// The numbers are stored in the settings, therefore new apps are added at the end
+enum App { APP_AI, APP_PRINTER, APP_HOME, APP_NOTES, APP_CAMERA, APP_COUNT };
+// Order in the main menu and in all lists. The settings follow, they cannot be hidden.
+constexpr App APP_ORDER[APP_COUNT] = {APP_AI, APP_HOME, APP_PRINTER, APP_CAMERA, APP_NOTES};
+
+// What takes a photo at once and what after the delay. The display can only have one of them.
+enum CameraShoot { SHOOT_BY_HEAD, SHOOT_BY_DISPLAY, SHOOT_CHOICES };
+enum CameraTimer { TIMER_BY_STROKE, TIMER_BY_DISPLAY, TIMER_CHOICES };
+constexpr int CAMERA_DELAY_MIN = 1, CAMERA_DELAY_MAX = 30;  // seconds
+constexpr int CAMERA_BRIGHTNESS = 2;                         // steps in both directions
 
 constexpr int TIME_SERVER_COUNT          = 3;  // as CONFIG_LWIP_SNTP_MAX_SERVERS
 constexpr const char* TIME_SERVERS       = "pool.ntp.org,time.google.com,de.pool.ntp.org";
 
+// IDs of the devices of Home Assistant. Settings are copied all the time, the copies share the list.
+class DeviceIds {
+public:
+    using List = std::vector<std::string>;
+    DeviceIds() = default;
+    DeviceIds(List list) : list_(list.empty() ? nullptr : std::make_shared<const List>(std::move(list))) {}
+    operator const List&() const { return list(); }
+    const List& list() const
+    {
+        static const List none;
+        return list_ ? *list_ : none;
+    }
+    size_t size() const { return list().size(); }
+    bool empty() const { return !list_; }
+    const std::string& operator[](size_t i) const { return list()[i]; }
+    List::const_iterator begin() const { return list().begin(); }
+    List::const_iterator end() const { return list().end(); }
+    bool operator==(const DeviceIds& other) const { return list_ == other.list_ || list() == other.list(); }
+
+private:
+    std::shared_ptr<const List> list_;
+};
+
 struct Config {
     int language = 0;
-    int hiddenApps = 0;  // one bit per app
+    int hiddenApps = 1 << APP_CAMERA;  // one bit per app. The camera needs a memory card.
 
     // Display
     int bright    = 75;  // 5..100
@@ -80,7 +112,7 @@ struct Config {
     // Home Assistant
     std::string haUrl;  // http://homeassistant.local:8123
     std::string haToken;
-    std::vector<std::string> haDevices;  // IDs like light.office, name and room come from Home Assistant
+    DeviceIds haDevices;  // IDs like light.office, name and room come from Home Assistant
     std::string haPages;                 // pages of the user, see home_pages.h, empty = suggested
 
     // ChatGPT
@@ -103,7 +135,16 @@ struct Config {
     bool noteTone = true;      // quiet tone
     int noteVolume = 70;       // independent of the system sounds
     bool noteLeds = true;      // LEDs are lit, in the main menu they pulsate
+    bool noteOnCard = false;   // the messages are kept on the memory card
     bool noteMove = false;     // head to the base position, when one arrives and when the app opens
+
+    // Camera
+    int cameraShoot      = SHOOT_BY_DISPLAY;
+    int cameraTimer      = TIMER_BY_STROKE;
+    int cameraDelay      = 10;    // seconds
+    bool cameraSound     = true;  // of the shutter
+    int cameraEffect     = 0;     // CameraEffect
+    int cameraBrightness = 0;     // -CAMERA_BRIGHTNESS to CAMERA_BRIGHTNESS
 
     bool dims(int app) const { return app < 0 || !(noDim & 1 << app); }  // -1 = no app, the menus
     bool turnsOff(int app) const { return app < 0 || !(noOff & 1 << app); }
@@ -138,7 +179,7 @@ extern const std::vector<const char*> OPENAI_VOICES;
 
 Config configGet();
 // Changes the settings and saves what has changed. false = saving failed.
-// Printer, Home Assistant and ChatGPT are only stored encrypted, see secrets.h. As long as the phrase is missing, the
+// Printer, Home Assistant, messages and ChatGPT are only stored encrypted, see secrets.h. As long as the phrase is missing, the
 // defaults apply for them and configUpdate accepts no new values.
 bool configUpdate(const std::function<void(Config&)>& change);
 void configLoad();  // call once more after unlocking

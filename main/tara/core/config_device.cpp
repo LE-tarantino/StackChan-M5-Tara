@@ -1,14 +1,19 @@
 // SPDX-FileCopyrightText: 2026 LE-Tarantino
 // SPDX-License-Identifier: MIT
 
-// Settings in NVS. Every open value has an entry of its own, only what has changed is written. Access keys, addresses
-// and devices share one encrypted entry.
+// Settings in NVS. Every open value has an entry of its own, only what has changed is written. Everything else is
+// encrypted: one entry for the AI assistant and one for the system in the area of the system, and one for each of the
+// other apps in the area of the apps. Up to 1.23.0 all of them were in the area of the system.
 #include "config.h"
+#include "camera/picture.h"
 #include "core/entity_codec.h"
 #include "core/secrets.h"
 #include "core/texts.h"
 #include "device/leds.h"
 #include "home/home_client.h"
+#include "home/home_pages.h"
+#include "notes/notes.h"
+#include "notes/notes_store.h"
 #include "printer/moonraker.h"
 #include <ArduinoJson.h>
 #include <algorithm>
@@ -23,57 +28,51 @@ static const char* NAMESPACE = "tara";
 static std::mutex mutex;       // protects current
 static std::mutex writeMutex;  // one change after the other
 static Config current;
+static bool moveLater = false;  // protected by writeMutex: the settings of the apps are still in the old place
 
 // Brightness and design are stored where the display of the AI assistant and the start screen read them, too
 static const char* DISPLAY_NAMESPACE = "display";
 static const char* DISPLAY_KEY       = "brightness";
 static const char* THEME_KEY         = "theme";
-static const char* SAFE_NAME         = "config";  // in the encrypted storage
 
-static const char* NOTES_NAME        = "notes";
-static const char* CHOICE_NAME       = "printer";
-static const char* PAGES_NAME        = "home";
+// Entries up to 1.23.0 in the area of the system
+static const char* OLD_LAYOUT        = "printer";
+static const char* OLD_PAGES         = "home";
+static constexpr int OLD_DEVICE_PARTS = 3, OLD_ICON = 100;
 
-static bool devicesStored            = false;  // protected by writeMutex
-
-// The devices are spread over several entries. When changing an entry, NVS needs room for its old and its new version,
-// which would be too much for the whole list at once.
-static constexpr size_t DEVICES_PER_PART = 24;
-static constexpr size_t DEVICE_PARTS     = (HA_MAX_DEVICES + DEVICES_PER_PART - 1) / DEVICES_PER_PART;
-
-static std::string partName(size_t part)
+static std::string partName(int part)
 {
     return "devices" + std::to_string(part);
 }
 
-static secrets::Load loadDevices(std::vector<std::string>& devices)
+static std::vector<std::string> oldDeviceParts()
 {
     std::vector<std::string> found;
-    for (size_t part = 0; part < DEVICE_PARTS; part++) {
+    for (int part = 0; part < OLD_DEVICE_PARTS; part++) {
         std::string packed;
-        const auto result = secrets::load(partName(part).c_str(), packed);
-        if (result == secrets::Load::Missing && part > 0) break;
-        if (result != secrets::Load::Ok) return result;
+        if (secrets::load(partName(part).c_str(), packed) != secrets::Load::Ok) break;
         // If the power failed while saving, a device may be in two parts
         for (auto& id : unpackEntities(packed)) {
             if (std::find(found.begin(), found.end(), id) == found.end()) found.push_back(std::move(id));
         }
     }
-    devices = std::move(found);
-    return secrets::Load::Ok;
+    return found;
 }
 
-static bool saveDevices(const std::vector<std::string>& devices)
+// The icon was multiplied by a smaller number
+static std::string oldPages(const std::string& text)
 {
-    for (size_t part = 0; part < DEVICE_PARTS; part++) {
-        const size_t from = std::min(devices.size(), part * DEVICES_PER_PART), to = std::min(devices.size(), from + DEVICES_PER_PART);
-        const std::string packed = packEntities({devices.begin() + from, devices.begin() + to});
-        std::string stored;
-        const auto result = secrets::load(partName(part).c_str(), stored);
-        if (result == secrets::Load::Ok ? stored == packed : result == secrets::Load::Missing && part > 0 && from == to) continue;
-        if (!secrets::save(partName(part).c_str(), packed)) return false;
+    JsonDocument doc;
+    if (deserializeJson(doc, text)) return {};
+    for (JsonVariant page : doc.as<JsonArray>()) {
+        for (JsonVariant tile : page.as<JsonArray>()) {
+            JsonVariant value = tile.is<JsonArray>() ? tile[0].as<JsonVariant>() : tile;
+            if (value.is<int>()) value.set(value.as<int>() % OLD_ICON + value.as<int>() / OLD_ICON * HOME_ICON);
+        }
     }
-    return true;
+    std::string out;
+    serializeJson(doc, out);
+    return out;
 }
 
 // Up to 1.2 the devices were stored as [ID, name] among the other settings
@@ -101,13 +100,10 @@ void visit(Config& c, Visitor&& v)
     v("dim_after", c.dimAfter);
     v("off_after", c.offAfter);
     v("ntp", c.ntp);
-    v("reactions", c.reactions);
     v("ai_lang", c.aiLanguage);
     v("wake", c.wakeWord);
     v("wake_level", c.wakeLevel);
     v("idle", c.idleMotion);
-    v("note_recv", c.noteReceive);
-    v("note_move", c.noteMove);
     v("base_yaw", c.baseYaw);
     v("base_pitch", c.basePitch);
     v("base_menu", c.baseInMenu);
@@ -147,84 +143,186 @@ struct Writer {
 
 /* ------------------------------- Encrypted settings -------------------------------- */
 
-static std::string safeToJson(const Config& c)
+static std::string text(const JsonDocument& doc)
 {
-    JsonDocument doc;
-    doc["pr_host"]    = c.printerHost;
-    doc["pr_port"]    = c.printerPort;
-    doc["pr_key"]     = c.printerKey;
-    doc["ha_url"]     = c.haUrl;
-    doc["ha_token"]   = c.haToken;
-    doc["oa_model"]   = c.openaiModel;
-    doc["oa_search"]  = c.openaiSearch;
-    doc["oa_voice"]   = c.openaiVoice;
-    doc["oa_key"]     = c.openaiKey;
     std::string text;
     serializeJson(doc, text);
     return text;
 }
 
-static bool safeFromJson(const std::string& text, Config& c)
+static std::string aiToJson(const Config& c)
 {
     JsonDocument doc;
-    if (deserializeJson(doc, text)) return false;
-    c.printerHost = doc["pr_host"] | "";
-    c.printerPort = doc["pr_port"] | 7125;
-    c.printerKey  = doc["pr_key"] | "";
-    c.haUrl       = doc["ha_url"] | "";
-    c.haToken     = doc["ha_token"] | "";
-    if (doc["ha_devices"].is<const char*>()) c.haDevices = oldDevices(doc["ha_devices"]);
-    c.openaiModel = doc["oa_model"] | c.openaiModel;
-    c.openaiSearch = doc["oa_search"] | c.openaiSearch;
-    c.openaiVoice = doc["oa_voice"] | c.openaiVoice;
-    c.openaiKey   = doc["oa_key"] | "";
-    validModels(c);
-    return true;
+    doc["oa_model"]  = c.openaiModel;
+    doc["oa_search"] = c.openaiSearch;
+    doc["oa_voice"]  = c.openaiVoice;
+    doc["oa_key"]    = c.openaiKey;
+    return text(doc);
 }
 
-// The messages have an entry of their own, so that less free memory is needed for a change. The tones, hidden apps and
-// the listening time are in there, too, as there is hardly any room left for separate entries. Only what differs from
-// the default is stored.
-static std::string notesToJson(const Config& c)
+static void aiFromJson(JsonObjectConst doc, Config& c)
+{
+    c.openaiModel  = doc["oa_model"] | c.openaiModel;
+    c.openaiSearch = doc["oa_search"] | c.openaiSearch;
+    c.openaiVoice  = doc["oa_voice"] | c.openaiVoice;
+    c.openaiKey    = doc["oa_key"] | "";
+    validModels(c);
+}
+
+// There is hardly any room for separate entries. Only what differs from the default is stored.
+static std::string systemToJson(const Config& c)
 {
     JsonDocument doc;
-    doc["key"] = c.noteKey;
+    doc.to<JsonObject>();
     const Config usual;
-    if (!c.noteTone) doc["tone"] = false;
-    if (c.noteBySender) doc["by_sender"] = true;
-    if (!c.noteLeds) doc["leds"] = false;
-    if (c.noteVolume != usual.noteVolume) doc["vol"] = c.noteVolume;
     if (!c.systemSounds) doc["sys"] = false;
     if (c.systemVolume != usual.systemVolume) doc["sysvol"] = c.systemVolume;
     if (c.micLevel != usual.micLevel) doc["mic"] = c.micLevel;
-    if (c.hiddenApps) doc["hide"] = c.hiddenApps;
+    // Hidden is the usual state of the camera, versions without it would not know that
+    if (const int hidden = c.hiddenApps & ~(1 << APP_CAMERA)) doc["hide"] = hidden;
+    if (c.visible(APP_CAMERA)) doc["cam"] = true;
     if (c.aiListen != usual.aiListen) doc["listen"] = c.aiListen;
     if (c.micSwitch != usual.micSwitch) doc["mic_by"] = c.micSwitch;
     if (c.timeServers != usual.timeServers) doc["ntp"] = c.timeServers;
-    std::string text;
-    serializeJson(doc, text);
-    return text;
+    return text(doc);
 }
 
-static void notesFromJson(const std::string& text, Config& c)
+static void systemFromJson(JsonObjectConst doc, Config& c)
 {
-    JsonDocument doc;
-    if (deserializeJson(doc, text)) return;
-    c.noteKey  = doc["key"] | "";
-    c.noteTone = doc["tone"] | true;
-    c.noteBySender = doc["by_sender"] | false;
-    c.noteLeds = doc["leds"] | true;
     const Config usual;
-    c.noteVolume   = doc["vol"] | usual.noteVolume;
     c.systemSounds = doc["sys"] | true;
     c.systemVolume = doc["sysvol"] | usual.systemVolume;
     c.micLevel     = doc["mic"] | usual.micLevel;
-    c.hiddenApps   = doc["hide"] | 0;
+    c.hiddenApps   = ((doc["hide"] | 0) & ~(1 << APP_CAMERA)) | (doc["cam"] | false ? 0 : 1 << APP_CAMERA);
     c.aiListen     = doc["listen"] | usual.aiListen;
     c.micSwitch    = doc["mic_by"] | usual.micSwitch;
     c.timeServers  = doc["ntp"] | usual.timeServers;
     if (!validTimeServers(c.timeServers)) c.timeServers = usual.timeServers;
 }
+
+static std::string notesToJson(const Config& c)
+{
+    JsonDocument doc;
+    const Config usual;
+    doc["key"] = c.noteKey;
+    if (c.noteReceive) doc["recv"] = true;
+    if (c.noteMove) doc["move"] = true;
+    if (!c.noteTone) doc["tone"] = false;
+    if (c.noteBySender) doc["by_sender"] = true;
+    if (!c.noteLeds) doc["leds"] = false;
+    if (c.noteVolume != usual.noteVolume) doc["vol"] = c.noteVolume;
+    if (c.noteOnCard) doc["card"] = true;
+    return text(doc);
+}
+
+static void notesFromJson(JsonObjectConst doc, Config& c)
+{
+    const Config usual;
+    c.noteKey      = doc["key"] | "";
+    c.noteReceive  = doc["recv"] | false;
+    c.noteMove     = doc["move"] | false;
+    c.noteTone     = doc["tone"] | true;
+    c.noteBySender = doc["by_sender"] | false;
+    c.noteLeds     = doc["leds"] | true;
+    c.noteVolume   = doc["vol"] | usual.noteVolume;
+    c.noteOnCard   = doc["card"] | false;
+}
+
+static std::string printerToJson(const Config& c)
+{
+    JsonDocument doc;
+    doc["host"] = c.printerHost;
+    doc["port"] = c.printerPort;
+    doc["key"]  = c.printerKey;
+    if (!c.reactions) doc["react"] = false;
+    if (!c.printerChoice.empty()) doc["layout"] = c.printerChoice;
+    return text(doc);
+}
+
+static void printerFromJson(JsonObjectConst doc, Config& c)
+{
+    c.printerHost   = doc["host"] | "";
+    c.printerPort   = doc["port"] | 7125;
+    c.printerKey    = doc["key"] | "";
+    c.reactions     = doc["react"] | true;
+    c.printerChoice = doc["layout"] | "";
+}
+
+// The pages refer to the devices by number, so both only change together
+static std::string homeToJson(const Config& c)
+{
+    JsonDocument doc;
+    doc["url"]   = c.haUrl;
+    doc["token"] = c.haToken;
+    JsonArray devices = doc["devices"].to<JsonArray>();
+    for (const std::string& id : c.haDevices) devices.add(id);
+    if (!c.haPages.empty()) doc["pages"] = c.haPages;
+    return text(doc);
+}
+
+static void homeFromJson(JsonObjectConst doc, Config& c)
+{
+    c.haUrl   = doc["url"] | "";
+    c.haToken = doc["token"] | "";
+    c.haPages = doc["pages"] | "";
+    std::vector<std::string> devices;
+    for (JsonVariantConst item : doc["devices"].as<JsonArrayConst>()) {
+        if (const std::string id = item | ""; validEntity(id)) devices.push_back(id);
+    }
+    c.haDevices = std::move(devices);
+}
+
+static std::string cameraToJson(const Config& c)
+{
+    JsonDocument doc;
+    doc["photo"]  = c.cameraShoot;
+    doc["timer"]  = c.cameraTimer;
+    doc["delay"]  = c.cameraDelay;
+    doc["sound"]  = c.cameraSound;
+    doc["effect"] = c.cameraEffect;
+    doc["bright"] = c.cameraBrightness;
+    return text(doc);
+}
+
+static void cameraFromJson(JsonObjectConst doc, Config& c)
+{
+    const Config usual;
+    c.cameraShoot      = doc["photo"] | usual.cameraShoot;
+    c.cameraTimer      = doc["timer"] | usual.cameraTimer;
+    c.cameraDelay      = doc["delay"] | usual.cameraDelay;
+    c.cameraSound      = doc["sound"] | usual.cameraSound;
+    c.cameraEffect     = doc["effect"] | usual.cameraEffect;
+    c.cameraBrightness = doc["bright"] | usual.cameraBrightness;
+}
+
+namespace {
+struct Part {
+    const char* name;
+    secrets::Area area;
+    std::string (*write)(const Config&);
+    void (*read)(JsonObjectConst, Config&);
+};
+}  // namespace
+static constexpr Part AI = {"config", secrets::Area::System, aiToJson, aiFromJson}, SYSTEM = {"notes", secrets::Area::System, systemToJson, systemFromJson};
+static constexpr Part APP_PARTS[] = {{"home", secrets::Area::Apps, homeToJson, homeFromJson},
+                                     {"printer", secrets::Area::Apps, printerToJson, printerFromJson},
+                                     {"notes", secrets::Area::Apps, notesToJson, notesFromJson},
+                                     {"camera", secrets::Area::Apps, cameraToJson, cameraFromJson}};
+
+static secrets::Load loadPart(const Part& part, JsonDocument& doc)
+{
+    std::string text;
+    const auto result = secrets::load(part.name, text, part.area);
+    if (result == secrets::Load::Ok && deserializeJson(doc, text)) return secrets::Load::Unreadable;
+    return result;
+}
+
+static bool savePart(const Part& part, const Config& c)
+{
+    return secrets::save(part.name, part.write(c), part.area);
+}
+
+/* ----------------------------- Data of older versions ------------------------------ */
 
 // What version 1.0 stored openly. Its access keys were bound to the chip and cannot be taken over.
 static bool readLegacy(Config& c)
@@ -256,11 +354,88 @@ static bool readLegacy(Config& c)
 static void wipeLegacy()
 {
     static const char* const KEYS[] = {"pr_host",  "pr_port",  "pr_key", "ha_url",    "ha_token",
-                                       "oa_model", "oa_voice", "oa_key", "ha_devices", "note_poll"};
+                                       "oa_model", "oa_voice", "oa_key", "ha_devices", "note_poll",
+                                       "note_recv", "note_move", "reactions"};
     secrets::wipe(NAMESPACE, KEYS, std::size(KEYS));
     // "eigen": predecessor of this firmware. mqtt and websocket: access of the factory firmware to the XiaoZhi
     // service, it fetches a new one when needed.
     for (const char* space : {"eigen", "mqtt", "websocket"}) secrets::wipe(space);
+}
+
+// Settings of the apps that an older version stored in the area of the system. They count more than what is already in
+// the area of the apps: either moving them was interrupted, then both are the same, or the older version was in use
+// again meanwhile. ai and system: the entries there. Returns whether there is anything to move.
+static bool readOldApps(JsonObjectConst ai, JsonObjectConst system, Config& c)
+{
+    bool found = false;
+    auto take  = [&found](JsonVariantConst value, std::string& to) {
+        if (!value.is<const char*>()) return;
+        found = true;
+        if (*value.as<const char*>()) to = value.as<const char*>();
+    };
+    if (*(ai["pr_host"] | "")) {
+        c.printerPort = ai["pr_port"] | 7125;
+        c.printerKey.clear();
+    }
+    take(ai["pr_host"], c.printerHost);
+    take(ai["pr_key"], c.printerKey);
+    if (*(ai["ha_url"] | "")) c.haToken.clear();
+    take(ai["ha_url"], c.haUrl);
+    take(ai["ha_token"], c.haToken);
+    std::string text;
+    if (secrets::stored(OLD_LAYOUT)) {
+        found = true;
+        if (secrets::load(OLD_LAYOUT, text) == secrets::Load::Ok) c.printerChoice = text;
+    }
+
+    std::vector<std::string> devices = oldDeviceParts();
+    for (int part = 0; part < OLD_DEVICE_PARTS; part++) found |= secrets::stored(partName(part).c_str());
+    if (ai["ha_devices"].is<const char*>()) {
+        found = true;
+        if (devices.empty()) devices = oldDevices(ai["ha_devices"]);
+    }
+    if (secrets::stored(OLD_PAGES)) {
+        found = true;
+        if (secrets::load(OLD_PAGES, text) == secrets::Load::Ok) c.haPages = oldPages(text);
+    } else if (!devices.empty()) {
+        c.haPages.clear();  // they belonged to other devices
+    }
+    if (!devices.empty()) c.haDevices = std::move(devices);
+
+    if (system["key"].is<const char*>()) {
+        found = true;
+        if (*(system["key"] | "")) {
+            const bool onCard = c.noteOnCard;
+            notesFromJson(system, c);
+            c.noteOnCard = onCard;
+        }
+    }
+    nvs_handle_t nvs;
+    if (nvs_open(NAMESPACE, NVS_READONLY, &nvs) == ESP_OK) {
+        for (const auto& [key, value] : {std::pair{"note_recv", &c.noteReceive}, std::pair{"note_move", &c.noteMove}, std::pair{"reactions", &c.reactions}}) {
+            int32_t n;
+            if (nvs_get_i32(nvs, key, &n) != ESP_OK) continue;
+            *value = n;
+            found  = true;
+        }
+        nvs_close(nvs);
+    }
+    return found;
+}
+
+// First everything is copied and read again, only then the old entries are deleted. After an interruption it starts over.
+static bool moveApps(const Config& c)
+{
+    for (const Part& part : APP_PARTS) {
+        std::string copy;
+        if (!savePart(part, c) || secrets::load(part.name, copy, part.area) != secrets::Load::Ok || copy != part.write(c)) return false;
+    }
+    bool ok = secrets::erase(OLD_LAYOUT);
+    // The first part first: without it the others do not count any more. Then the pages.
+    for (int part = 0; part < OLD_DEVICE_PARTS; part++) ok = ok && secrets::erase(partName(part).c_str());
+    ok = ok && secrets::erase(OLD_PAGES) && savePart(AI, c) && savePart(SYSTEM, c);
+    if (ok) wipeLegacy();
+    return ok;
 }
 
 static void clampValues(Config& c)
@@ -279,12 +454,19 @@ static void clampValues(Config& c)
     c.noteVolume   = std::clamp(c.noteVolume, VOLUME_MIN, 100);
     c.systemVolume = std::clamp(c.systemVolume, VOLUME_MIN, 100);
     c.micSwitch   = std::clamp(c.micSwitch, 0, MIC_SWITCHES - 1);
+    c.cameraShoot  = std::clamp(c.cameraShoot, 0, SHOOT_CHOICES - 1);
+    c.cameraTimer  = c.cameraShoot == SHOOT_BY_DISPLAY ? TIMER_BY_STROKE : std::clamp(c.cameraTimer, 0, TIMER_CHOICES - 1);
+    c.cameraDelay  = std::clamp(c.cameraDelay, CAMERA_DELAY_MIN, CAMERA_DELAY_MAX);
+    c.cameraEffect = std::clamp(c.cameraEffect, 0, EFFECT_COUNT - 1);
+    c.cameraBrightness = std::clamp(c.cameraBrightness, -CAMERA_BRIGHTNESS, CAMERA_BRIGHTNESS);
     c.aiListen    = std::clamp(c.aiListen, LISTEN_MIN, LISTEN_MAX);
     c.idleMotion  = std::clamp(c.idleMotion, 0, IDLE_LEVELS - 1);
     for (int* apps : {&c.noDim, &c.noOff, &c.toBase}) *apps &= (1 << APP_COUNT) - 1;
     c.baseYaw     = std::clamp(c.baseYaw, -HEAD_YAW_MAX, HEAD_YAW_MAX);
     c.basePitch   = std::clamp(c.basePitch, HEAD_PITCH_MIN, HEAD_PITCH_MAX);
-    if (c.haDevices.size() > HA_MAX_DEVICES) c.haDevices.resize(HA_MAX_DEVICES);
+    if (c.haDevices.size() > HA_MAX_DEVICES) {
+        c.haDevices = std::vector<std::string>(c.haDevices.begin(), c.haDevices.begin() + HA_MAX_DEVICES);
+    }
 }
 
 void configLoad()
@@ -309,31 +491,27 @@ void configLoad()
         nvs_close(nvs);
     }
     if (secrets::state() == secrets::State::Open) {
-        std::string text;
-        const auto found = secrets::load(SAFE_NAME, text);
-        bool stored      = found != secrets::Load::Missing;
-        if (found == secrets::Load::Ok) safeFromJson(text, c);
-        if (!stored) {
-            // Only delete open values once they are stored encrypted
-            stored = !readLegacy(c) || (clampValues(c), secrets::save(SAFE_NAME, safeToJson(c)));
+        JsonDocument ai, system;
+        const bool first = loadPart(AI, ai) == secrets::Load::Missing;
+        loadPart(SYSTEM, system);
+        aiFromJson(ai.as<JsonObjectConst>(), c);
+        systemFromJson(system.as<JsonObjectConst>(), c);
+        for (const Part& part : APP_PARTS) {
+            JsonDocument doc;
+            if (loadPart(part, doc) == secrets::Load::Ok) part.read(doc.as<JsonObjectConst>(), c);
         }
-        if (secrets::load(NOTES_NAME, text) == secrets::Load::Ok) notesFromJson(text, c);
-        if (secrets::load(CHOICE_NAME, text) == secrets::Load::Ok) c.printerChoice = text;
-        if (secrets::load(PAGES_NAME, text) == secrets::Load::Ok) c.haPages = text;
-        const auto devices = loadDevices(c.haDevices);
-        devicesStored = devices != secrets::Load::Missing || c.haDevices.empty();
-        if (!devicesStored) {
-            // Taken over from an older version, then removed there
-            devicesStored = saveDevices(c.haDevices);
-            stored        = stored && devicesStored && secrets::save(SAFE_NAME, safeToJson(c));
-        }
-        if (stored) {
-            wipeLegacy();
+        moveLater = first && readLegacy(c);
+        moveLater |= readOldApps(ai.as<JsonObjectConst>(), system.as<JsonObjectConst>(), c);
+        clampValues(c);
+        if (moveLater) {
+            moveLater = !moveApps(c);
+            if (moveLater) leds::error();
         } else {
-            leds::error();
+            wipeLegacy();
         }
     }
     clampValues(c);
+    notesUseCard(c.noteOnCard);
     std::lock_guard<std::mutex> lock(mutex);
     current = c;
 }
@@ -352,40 +530,21 @@ bool configUpdate(const std::function<void(Config&)>& change)
     change(after);
     clampValues(after);
 
+    // Otherwise the old entries would win at the next start
+    if (moveLater && secrets::state() == secrets::State::Open) moveLater = !moveApps(before);
     bool ok = true;
-    if (before.haDevices != after.haDevices || !devicesStored) {
-        ok            = saveDevices(after.haDevices);
-        devicesStored = ok;
-        if (!ok) {
-            // Take back the parts already written
-            after.haDevices = before.haDevices;
-            devicesStored   = saveDevices(before.haDevices);
-        }
-    }
-    // The pages refer to the devices by number, so they only change together
-    if (!ok) {
-        after.haPages = before.haPages;
-    } else if (before.haPages != after.haPages && !secrets::save(PAGES_NAME, after.haPages)) {
-        after.haPages   = before.haPages;
-        after.haDevices = before.haDevices;
-        devicesStored   = saveDevices(before.haDevices);
-        ok              = false;
-    }
     // Never store it unencrypted, rather not at all
-    if (const std::string text = safeToJson(after); text != safeToJson(before) && (!ok || !secrets::save(SAFE_NAME, text))) {
-        safeFromJson(safeToJson(before), after);
+    auto store = [&](const Part& part, bool possible) {
+        const std::string old = part.write(before);
+        if (part.write(after) == old || (possible && savePart(part, after))) return;
+        JsonDocument doc;
+        deserializeJson(doc, old);
+        part.read(doc.as<JsonObjectConst>(), after);
         ok = false;
-    }
-    // Never written as long as the recognition is enough
-    if (before.printerChoice != after.printerChoice && !secrets::save(CHOICE_NAME, after.printerChoice)) {
-        after.printerChoice = before.printerChoice;
-        ok                  = false;
-    }
-    if (const std::string text = notesToJson(after); text != notesToJson(before) && !secrets::save(NOTES_NAME, text)) {
-        notesFromJson(notesToJson(before), after);
-        after.noteReceive = before.noteReceive;
-        ok                = false;
-    }
+    };
+    store(AI, true);
+    store(SYSTEM, true);
+    for (const Part& part : APP_PARTS) store(part, !moveLater);
     nvs_handle_t nvs;
     if (nvs_open(NAMESPACE, NVS_READWRITE, &nvs) == ESP_OK) {
         Writer write{.nvs = nvs, .base = after, .old = before};
@@ -411,9 +570,13 @@ bool configUpdate(const std::function<void(Config&)>& change)
         before.printerKey != after.printerKey || before.printerChoice != after.printerChoice) {
         moonrakerReconfigure();
     }
-    if (before.haUrl != after.haUrl || before.haToken != after.haToken || before.haDevices != after.haDevices ||
+    if (before.haUrl != after.haUrl || before.haToken != after.haToken || !(before.haDevices == after.haDevices) ||
         before.haPages != after.haPages) {
         homeReconfigure();
+    }
+    if (before.noteOnCard != after.noteOnCard) {
+        if (!after.noteOnCard) notesStoreFlush();  // they stay on the card
+        notesUseCard(after.noteOnCard);
     }
     return ok;
 }

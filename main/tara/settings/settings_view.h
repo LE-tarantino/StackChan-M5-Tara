@@ -20,13 +20,14 @@ enum class Page {
     Ai, AiModel, AiSearch, AiVoice, AiKey, AiLanguage, AiWake, AiMotion,
     Home, HomeKey,
     Notes,
-    Display, Position, Language, Time, TimeZone, Clock, Sounds, Security, Phrase, PhraseAuto, Servos, Reset, Version, License,
+    Display, Position, Language, Time, TimeZone, Clock, Sounds, Security, Phrase, PhraseAuto, Servos, Storage, Reset, Version, License,
     Qr,
 };
 
 class SettingsView {
 public:
-    explicit SettingsView(lv_obj_t* parent, Page start = Page::Main);
+    // firstSetup: nothing is configured yet. Once the Wi-Fi is connected, the QR code for the browser follows.
+    explicit SettingsView(lv_obj_t* parent, Page start = Page::Main, bool firstSetup = false);
     ~SettingsView();
     void update();
     void open(Page page);  // takes effect with the next update()
@@ -60,6 +61,7 @@ private:
     // Wi-Fi
     std::string ssid_;
     bool connecting_ = false;
+    bool firstSetup_ = false;
     std::unique_ptr<kit::Keyboard> keyboard_;
     std::unique_ptr<PhraseView> phrase_;
     bool phraseChanged_ = false;
@@ -102,6 +104,8 @@ private:
     void addRow(const Row& row, int y, int height);
     void onKey();
     void confirmInput();
+    void storageRows(std::vector<Row>& out);
+    void useCardForNotes(bool on);
     void connectWifi(const std::string& ssid, const std::string& password);
     void openQr(Page from);
     void keyRows(std::vector<Row>& out, sys::Key key, const std::string& stored);

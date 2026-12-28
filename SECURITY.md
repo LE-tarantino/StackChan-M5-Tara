@@ -9,8 +9,8 @@ This is a hobby project: there is no guaranteed response time and no bounty.
 
 ## What is protected
 
-- Wi-Fi names and passwords, access keys, addresses and the list of devices are stored encrypted (AES-256-GCM). The key is
-  derived from a phrase that the user chooses. Details are in the [user guide](docs/USER_GUIDE.md#encryption).
+- Wi-Fi names and passwords, access keys, addresses, the list of devices and messages are stored encrypted (AES-256-GCM),
+  messages also on the memory card. The key is derived from a phrase that the user chooses. Details are in the [user guide](docs/USER_GUIDE.md#encryption).
 - The setup page only runs while its QR code is visible. It needs a six-digit code and never shows stored keys again.
 - Receiving messages is off by default and needs a key that the device generates.
 - The AI assistant cannot open gates, doors or garages, and cannot start scenes, scripts, buttons or automations, without a
@@ -27,12 +27,13 @@ These are deliberate. Please do not report them as vulnerabilities.
 - **Unlocking automatically gives up this protection.** The key is then stored openly next to the data.
 - **A device that is switched on and unlocked keeps the keys in memory.** USB also provides debugging (JTAG), which can read
   memory.
-- **Restarts hand over the key.** While changing between menu and assistant, the key is in RTC memory for a moment. Received
+- **Restarts hand over the key.** While changing between menu and assistant, the key is in RTC memory for a moment. The newest
   messages stay there unencrypted until the device is switched off.
 - **The setup page and receiving messages use HTTP without encryption.** Anybody who can listen in the same Wi-Fi can read
   keys while they are being entered. Use them in a Wi-Fi you trust, and do not forward the ports to the internet.
 - **The connections to Moonraker and Home Assistant are as safe as their addresses.** With `http://` they are not encrypted,
   including the access token.
+- **Photos on the memory card are not encrypted,** so that they can be opened on a PC.
 - Speech goes to OpenAI during a conversation, and questions for the web search do, too.
 
 ## If the device is lost or stolen
