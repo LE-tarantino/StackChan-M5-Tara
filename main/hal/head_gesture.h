@@ -14,6 +14,8 @@ public:
     static constexpr uint32_t PERIOD_MS = 30;  // between two readings
 
     // Takes the strength (0 to 3) of the three areas. Every touch ends with Tap or Release.
+    // The sensor also reports touches that nobody made, for example while the head moves or the camera runs. They last
+    // up to two seconds and wander over the areas, but never get stronger than 2. A finger reaches 3.
     HeadPetGesture update(const uint8_t (&strength)[3], uint32_t now)
     {
         const int total = strength[0] + strength[1] + strength[2];
@@ -22,7 +24,7 @@ public:
             // One empty reading can be the gap between two areas, or a weak contact
             if (++empty_ < 2) return HeadPetGesture::None;
             touched_       = false;
-            const bool tap = !swiped_ && readings_ >= 2 && last_ - start_ <= TAP_MAX_MS;
+            const bool tap = firm() && !swiped_ && readings_ >= 2 && last_ - start_ <= TAP_MAX_MS;
             return tap ? HeadPetGesture::Tap : HeadPetGesture::Release;
         }
 
@@ -40,7 +42,7 @@ public:
         }
         readings_++;
         for (int i = 0; i < 3; i++) peak_[i] = std::max(peak_[i], strength[i]);
-        if (swiped_ || (position - first_ <= SWIPE_MIN && first_ - position <= SWIPE_MIN)) return HeadPetGesture::None;
+        if (swiped_ || !firm() || (position - first_ <= SWIPE_MIN && first_ - position <= SWIPE_MIN)) return HeadPetGesture::None;
         swiped_ = true;
         return position > first_ ? HeadPetGesture::SwipeForward : HeadPetGesture::SwipeBackward;
     }
@@ -49,6 +51,7 @@ public:
     const uint8_t (&peak() const)[3] { return peak_; }
     uint32_t duration() const { return last_ - start_; }
     bool stroked() const { return swiped_; }
+    bool firm() const { return std::max({peak_[0], peak_[1], peak_[2]}) == 3; }
 
 private:
     // A finger that settles between two areas moves the position by up to 50, a stroke to the next area by 100

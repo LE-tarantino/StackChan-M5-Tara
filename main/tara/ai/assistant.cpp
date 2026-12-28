@@ -40,9 +40,16 @@ public:
         }
         xSemaphoreGive(wake_);
     }
-    void tap()
+    void tap(bool start)
     {
-        inMainTask([this] { conversation_.tap(); });
+        inMainTask([this, start] {
+            // A slow connection may have held up this task. A second tap from that time must not end what the first began.
+            if (start != resting()) {
+                ESP_LOGI(TAG, "Late tap ignored");
+                return;
+            }
+            conversation_.tap();
+        });
     }
     bool resting() const { return conversation_.state() == Conversation::State::Resting; }
     bool talking() const
@@ -104,7 +111,9 @@ private:
     }
     void onChatClosed() override
     {
-        inMainTask([this] { conversation_.chatClosed(); });
+        inMainTask([this] {
+            if (!chat_->isOpen()) conversation_.chatClosed();  // otherwise the next conversation has already begun
+        });
     }
     void onChatFailed(const std::string& message) override
     {
@@ -252,9 +261,9 @@ bool assistant::running()
     return instance != nullptr;
 }
 
-void assistant::tap()
+void assistant::tap(bool start)
 {
-    if (Assistant* a = instance) a->tap();
+    if (Assistant* a = instance) a->tap(start);
 }
 
 bool assistant::resting()

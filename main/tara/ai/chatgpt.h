@@ -14,6 +14,7 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -101,6 +102,7 @@ private:
         std::string text;
     };
     std::deque<Said> history_;  // with mutex_
+    std::optional<unsigned> speakingEpoch_;  // with mutex_, the connection whose answer is being spoken
 
     std::atomic<bool> quit_{false};
     std::atomic<bool> failed_{false};    // the conversation is about to be closed because of an error

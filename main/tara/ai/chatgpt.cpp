@@ -58,6 +58,12 @@ static uint32_t now()
     return esp_timer_get_time() / 1000;
 }
 
+// For points in time where 0 means "none". Never in the future, the difference to now() would become huge.
+static uint32_t stamp()
+{
+    return std::max<uint32_t>(now(), 1);
+}
+
 static std::string format(T text, const char* name)
 {
     char buffer[160];
@@ -336,7 +342,7 @@ void ChatGpt::open()
         return;
     }
     if (usable) {
-        confirmSince_ = now() | 1;
+        confirmSince_ = stamp();
         if (sendText(refreshInstructions())) {
             ESP_LOGI(TAG, "Verbindung stand schon");
             lastActivity_ = now();
@@ -361,6 +367,8 @@ bool ChatGpt::startWarm()
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (active_ || (ready_ && socket_ && socket_->connected())) return false;
+        // A conversation has just ended. The new number must not hide that from run(), which clears what is left of it.
+        if (turnEpoch_ != epoch_) return false;
         turnEpoch_ = ++epoch_;
         old        = std::move(socket_);
         ready_     = false;
@@ -392,7 +400,7 @@ void ChatGpt::checkWarm()
     }
     if (!asked && t - lastPing_ > PING_MS) {
         lastPing_  = t;
-        pingSince_ = t | 1;
+        pingSince_ = stamp();
         s->ping();
     }
 }
@@ -736,8 +744,8 @@ bool ChatGpt::send(const std::vector<int16_t>& pcm)
     }
     // If it fails, it is sent once more through recent_ with the next connection
     if (s) {
-        const uint32_t start = now();
-        sendingSince_        = start | 1;
+        const uint32_t start = stamp();
+        sendingSince_        = start;
         const bool sent      = s->connected() && s->send(text);
         if (now() - start > STALL_MS) {
             lastActivity_ = now();
@@ -760,6 +768,9 @@ void ChatGpt::listen()
         repeatable_ = true;
     }
     sendText("{\"type\":\"input_audio_buffer.clear\"}");
+    std::lock_guard<std::mutex> lock(mutex_);
+    // The next answer has just begun. Otherwise the time for listening would run during it and cut it off.
+    if (speakingEpoch_ == epoch_) return;
     userSpeaking_ = false;
     lastActivity_ = now();
     listening_    = true;
@@ -848,9 +859,12 @@ void ChatGpt::run()
         if (!text.empty()) {
             handle(text);
         } else if (silent()) {
-            ESP_LOGI(TAG, "niemand spricht, lege auf");
-            listening_ = false;
-            listener_.inMainTask([this]() { close(); });
+            // Asked again there, because until then an answer or another conversation may have begun
+            listener_.inMainTask([this, epoch = turnEpoch_]() {
+                if (epoch != epoch_ || !silent()) return;
+                ESP_LOGI(TAG, "niemand spricht, lege auf");
+                close();
+            });
         }
     }
 }
@@ -915,7 +929,9 @@ void ChatGpt::handle(const std::string& text)
         if (!active_ && code != "session_expired") return;  // only concerns the connection opened ahead
         if (code == "insufficient_quota" || code == "rate_limit_exceeded") return fail(format(T::aiQuota, "OpenAI"));
         if (code == "session_expired") {
-            listener_.inMainTask([this]() { close(); });
+            listener_.inMainTask([this, epoch = turnEpoch_]() {
+                if (epoch == epoch_) close();
+            });
         } else if (!responseActive_ && muted_ && !speaking_ && listening_ && searching_.empty()) {
             listen();
         }
@@ -1018,8 +1034,12 @@ void ChatGpt::startSpeaking()
     }
     speaking_  = true;
     primed_    = false;
-    listening_ = false;
-    muted_     = true;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        speakingEpoch_ = turnEpoch_;
+        listening_     = false;
+        muted_         = true;
+    }
     listener_.onAnswerBegins();
     face_.clear();
     showFace(mood_);
@@ -1059,6 +1079,10 @@ void ChatGpt::faceForSentence(const std::string& sentence)
 void ChatGpt::stopSpeaking()
 {
     speaking_ = false;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        speakingEpoch_.reset();
+    }
     listener_.onAnswerEnds();
 }
 

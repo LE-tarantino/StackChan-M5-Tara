@@ -216,8 +216,8 @@ esp_err_t si12t_set_ctrl1(si12t_handle_t handle)
     }
 
     uint8_t test;
-    // sends register data, Auto Mode, FTC=01, Interrupt(Middle,High), Response 4 (2+2)
-    esp_err_t ret = si12t_i2c_write_reg(handle, SI12T_CTRL1_ADDR, 0x22);
+    // Auto Mode, FTC=01, Interrupt(Middle,High), Response 7 (5+2). M5Stack uses 4, which lets more disturbances through.
+    esp_err_t ret = si12t_i2c_write_reg(handle, SI12T_CTRL1_ADDR, 0x25);
     si12t_i2c_read_reg(handle, SI12T_CTRL1_ADDR, &test);
     return ret;
 }
@@ -279,6 +279,21 @@ esp_err_t si12t_enable_channel(si12t_handle_t handle)
     si12t_i2c_read_reg(handle, SI12T_CAL_HOLD1_ADDR, &data);
     si12t_i2c_read_reg(handle, SI12T_CAL_HOLD2_ADDR, &data);
 
+    return ret;
+}
+
+esp_err_t si12t_reset_reference(si12t_handle_t handle)
+{
+    if (handle == NULL) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    // A one renews the reference of a channel
+    esp_err_t ret = ESP_OK;
+    ret |= si12t_i2c_write_reg(handle, SI12T_REF_RST1_ADDR, 0xFF);  // channel 1-8
+    ret |= si12t_i2c_write_reg(handle, SI12T_REF_RST2_ADDR, 0x0F);  // channel 9-12
+    ret |= si12t_i2c_write_reg(handle, SI12T_REF_RST1_ADDR, 0x00);
+    ret |= si12t_i2c_write_reg(handle, SI12T_REF_RST2_ADDR, 0x00);
     return ret;
 }
 

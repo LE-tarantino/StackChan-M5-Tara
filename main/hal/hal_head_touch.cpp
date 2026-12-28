@@ -22,6 +22,11 @@ static void _head_touch_update_task(void* param)
 
     HeadGestureRecognizer recognizer;
     unsigned failures = 0;
+    // Several weak touches in a row mean that the sensor has a wrong idea of the untouched head
+    constexpr int WEAK_MAX             = 3;
+    constexpr uint32_t WEAK_WITHIN_MS  = 10000;
+    int weak                           = 0;
+    uint32_t weakSince                 = 0;
 
     vTaskDelay(pdMS_TO_TICKS(200));
 
@@ -37,12 +42,23 @@ static void _head_touch_update_task(void* param)
         si12t_parse_touch_result_to(touch_result, strength);
 
         // Update and fire event
-        const HeadPetGesture gesture = recognizer.update(strength, GetHAL().millis());
+        const uint32_t now           = GetHAL().millis();
+        const HeadPetGesture gesture = recognizer.update(strength, now);
         if (gesture == HeadPetGesture::Tap || gesture == HeadPetGesture::Release) {
             const auto& peak = recognizer.peak();
-            const char* kind = gesture == HeadPetGesture::Tap ? "tap" : recognizer.stroked() ? "stroke" : "no tap";
+            const char* kind = gesture == HeadPetGesture::Tap ? "tap" : recognizer.stroked() ? "stroke" : recognizer.firm() ? "no tap" : "too weak";
             mclog::tagInfo(_tag, "{}, front {}, middle {}, back {}, {} ms", kind, peak[0], peak[1], peak[2],
                            recognizer.duration());
+            if (recognizer.firm()) {
+                weak = 0;
+            } else {
+                if (!weak || now - weakSince > WEAK_WITHIN_MS) weak = 0, weakSince = now;
+                // Only here, where nothing is reported: a hand on the head would become part of the reference
+                if (++weak >= WEAK_MAX) {
+                    weak = 0;
+                    mclog::tagInfo(_tag, "new reference: {}", esp_err_to_name(si12t_reset_reference(si12t)));
+                }
+            }
         }
         if (gesture != HeadPetGesture::None) {
             GetHAL().onHeadPetGesture.emit(gesture);

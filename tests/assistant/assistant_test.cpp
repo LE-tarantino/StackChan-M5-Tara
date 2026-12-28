@@ -895,6 +895,27 @@ int main()
         printf("   ended after %.1f s\n", s);
         check("listening ends after about 5 s", closed == 1 && s > 4.5 && s < 6);
     }
+    {  // The next answer begins just when the microphone is to open again
+        app.st       = Idle;
+        cfg.aiListen = 2;
+        delete p;
+        make();
+        clear();
+        begin();
+        closed = 0;
+        srv(R"({"type":"input_audio_buffer.committed"})");
+        srv(R"({"type":"response.created"})");
+        delta(600, "l1");
+        for (int i = 0; i < 100 && !saw("begins"); i++) app.pump(10);
+        p->listen();
+        app.pump(4000);
+        check("the time for listening does not run during an answer", closed == 0 && app.st == Speaking);
+        srv(R"({"type":"response.done","response":{"status":"completed"}})");
+        app.pump(1000);
+        check("only after it", closed == 0 && app.st == Listening);
+        app.pump(2500);
+        check("then it ends the conversation", closed == 1 && app.st == Idle);
+    }
     {  // The microphone does not get through: that is not silence
         auto normal    = WebSocket::onSend;
         app.st         = Idle;

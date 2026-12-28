@@ -12,7 +12,7 @@ namespace assistant {
 
 // From any task
 bool running();  // run() was called
-void tap();      // starts or ends the conversation
+void tap(bool start);  // starts or ends the conversation, no effect if that has already happened
 bool resting();  // started and nobody is talking
 bool talking();  // during a conversation
 void play(std::string_view sound, Sound kind, int volume = -1);  // see AssistantAudio::play

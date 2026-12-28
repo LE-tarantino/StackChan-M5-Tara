@@ -280,7 +280,8 @@ place of the mouth until the assistant is ready. The success tone and yellow LED
 | House button | Ends the app. The device restarts into the main menu. |
 
 While the StackChan speaks, its microphone and the wake word pause. You can then stop it only by tapping the head, also
-while the head is moving. After that, a tap starts a new conversation only after 2 seconds, so that a double tap does
+while the head is moving. Tap with the pad of a finger: the sensor also reports very light touches that nobody made, so
+those do not count, neither here nor in the camera. After that, a tap starts a new conversation only after 2 seconds, so that a double tap does
 not open the microphone again. If the connection to OpenAI drops while someone speaks, the assistant opens a new one and
 keeps the conversation so far. If it drops before you hear the answer, the assistant asks your question again by itself.
 
@@ -1042,6 +1043,7 @@ Messages settings.
 | AI: does not offer this model for your key | Choose another model |
 | AI: the credit is used up or the limit is reached | Add credit or raise the limit in your [OpenAI account](https://platform.openai.com/) |
 | AI: does not answer | The assistant already tried to reconnect by itself. Check the Wi-Fi and try again later |
+| A tap on the head does nothing | Touch it more firmly, with the whole pad of a finger. Very light touches are ignored on purpose |
 | The wake word is not recognised | Check which word is chosen, raise the sensitivity, or tap the head or the display, whichever you chose |
 | The head stops moving | The motor protection has stepped in. A blocked direction is released after 30 seconds, and a motor that reached 65 °C rests until it is below 55 °C. |
 | The head does not move at all | Look under Settings, System, Calibrate servos. If it says “Not calibrated yet”, calibrate them |

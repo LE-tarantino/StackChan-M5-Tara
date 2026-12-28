@@ -91,7 +91,7 @@ static void tapped(const char* where)
     last = now;
     ESP_LOGI(TAG, "Tap on the %s %s the conversation%s", where, resting ? "starts" : "ends",
              GetStackChan().motion().isMoving() ? ", the head is moving" : "");
-    assistant::tap();
+    assistant::tap(resting);
 }
 
 // The settings decide whether the head or the display switches the microphone

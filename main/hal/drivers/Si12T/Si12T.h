@@ -150,6 +150,14 @@ esp_err_t si12t_sleep_enable(si12t_handle_t handle);
 esp_err_t si12t_sleep_disable(si12t_handle_t handle);
 
 /**
+ * @brief Take the present state of all channels as untouched
+ *
+ * @param handle device handle
+ * @return esp_err_t ESP_OK on success, otherwise an error
+ */
+esp_err_t si12t_reset_reference(si12t_handle_t handle);
+
+/**
  * @brief Read the touch result
  *
  * @param handle device handle
